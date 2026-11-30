@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeAccount, buildOrganizationRows } from '../src/lib/remote.js'
+import { sanitizeAccount, buildOrganizationRows, mergeRemoteAccounts } from '../src/lib/remote.js'
 
 const now = '2026-11-30T12:00:00.000Z'
 const accounts = [
@@ -29,4 +29,35 @@ test('buildOrganizationRows só inclui organizações administradas pelo usuári
 
 test('buildOrganizationRows retorna lista vazia sem admins', () => {
   assert.deepEqual(buildOrganizationRows(accounts, {}, now), [])
+})
+
+test('mergeRemoteAccounts mantém apenas organizações que existem no Supabase', () => {
+  const remote = [{ id: 'dourados', name: 'Dourados Odontologia', data: { settings: { assistant: 'Assistente' }, contacts: [] } }]
+  const result = mergeRemoteAccounts(accounts, remote, { dourados: 'admin' }, 'dourados')
+  assert.equal(result.accounts.length, 1)
+  assert.equal(result.accounts[0].id, 'dourados')
+  assert.equal(result.accounts[0].name, 'Dourados Odontologia')
+  assert.equal(result.accounts[0].settings.assistant, 'Assistente')
+  assert.deepEqual(result.emptyIds, [])
+})
+
+test('mergeRemoteAccounts usa a conta local quando a linha remota está vazia', () => {
+  const remote = [{ id: 'vida', name: 'Remoto', data: {} }]
+  const result = mergeRemoteAccounts(accounts, remote, { vida: 'admin' }, 'vida')
+  assert.equal(result.accounts.length, 1)
+  assert.equal(result.accounts[0].name, 'Vida')
+  assert.deepEqual(result.emptyIds, ['vida'])
+})
+
+test('mergeRemoteAccounts corrige activeAccountId quando a conta atual não existe no remoto', () => {
+  const remote = [{ id: 'dourados', name: 'Dourados', data: { contacts: [] } }]
+  const result = mergeRemoteAccounts(accounts, remote, { dourados: 'admin' }, 'autocenter')
+  assert.equal(result.activeAccountId, 'dourados')
+})
+
+test('mergeRemoteAccounts preserva contas locais quando não há organizações remotas', () => {
+  const result = mergeRemoteAccounts(accounts, [], {}, 'vida')
+  assert.deepEqual(result.accounts, accounts)
+  assert.equal(result.activeAccountId, 'vida')
+  assert.deepEqual(result.emptyIds, [])
 })

@@ -13,7 +13,7 @@ import {
   getAutoReplyStatus, configureAutoReply, pauseAutoReply,
 } from './lib/whatsapp.js'
 import { restoreInbound, nextInbound } from './lib/inbound.js'
-import { buildOrganizationRows } from './lib/remote.js'
+import { buildOrganizationRows, mergeRemoteAccounts } from './lib/remote.js'
 
 const STORAGE_KEY = 'mini-ghl-state-v1'
 
@@ -125,23 +125,14 @@ async function loadRemote(session) {
 
     const { data, error: e } = await supabase.from('organizations').select('id, name, data')
     if (e) throw e
-    const emptyIds = []
-    if (Array.isArray(data) && data.length) {
-      data.forEach((row) => {
-        const index = state.accounts.findIndex((a) => a.id === row.id)
-        const remote = row.data && Object.keys(row.data).length ? row.data : null
-        if (!remote) {
-          emptyIds.push(row.id)
-          return
-        }
-        const merged = { ...remote, id: row.id, name: row.name || remote.name }
-        if (index >= 0) state.accounts[index] = merged
-        else state.accounts.push(merged)
-      })
-    }
+    const merged = mergeRemoteAccounts(state.accounts, data, state.auth.orgRoles, state.activeAccountId)
+    state.accounts = merged.accounts
+    state.activeAccountId = merged.activeAccountId
+    state.auth.role = state.auth.orgRoles[state.activeAccountId] || 'atendente'
+    state.selectedContactId = state.accounts.find((a) => a.id === state.activeAccountId)?.contacts?.[0]?.id || null
 
     const seedRows = buildOrganizationRows(
-      state.accounts.filter((a) => emptyIds.includes(a.id)),
+      state.accounts.filter((a) => merged.emptyIds.includes(a.id)),
       state.auth.orgRoles,
       new Date().toISOString(),
     )

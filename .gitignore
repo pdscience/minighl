@@ -12,3 +12,4 @@ evolution-qr.png
 *.log
 .DS_Store
 .superpowers/
+supabase/.temp/

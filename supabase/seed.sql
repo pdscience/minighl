@@ -10,7 +10,7 @@ on conflict (id) do update set
   name = excluded.name,
   niche = excluded.niche,
   brand_color = excluded.brand_color,
-  data = case when public.organizations.data = '{}'::jsonb then excluded.data else public.organizations.data end,
+  data = excluded.data,
   updated_at = now();
 
 insert into public.organizations (id, name, slug, niche, brand_color, data, updated_at)
@@ -19,7 +19,7 @@ on conflict (id) do update set
   name = excluded.name,
   niche = excluded.niche,
   brand_color = excluded.brand_color,
-  data = case when public.organizations.data = '{}'::jsonb then excluded.data else public.organizations.data end,
+  data = excluded.data,
   updated_at = now();
 
 insert into public.organizations (id, name, slug, niche, brand_color, data, updated_at)
@@ -28,7 +28,7 @@ on conflict (id) do update set
   name = excluded.name,
   niche = excluded.niche,
   brand_color = excluded.brand_color,
-  data = case when public.organizations.data = '{}'::jsonb then excluded.data else public.organizations.data end,
+  data = excluded.data,
   updated_at = now();
 
 -- Histórico de conversas de exemplo (uma vez por organization/contact/texto).
