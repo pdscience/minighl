@@ -13,6 +13,7 @@ import {
   getAutoReplyStatus, configureAutoReply, pauseAutoReply,
 } from './lib/whatsapp.js'
 import { restoreInbound, nextInbound } from './lib/inbound.js'
+import { buildOrganizationRows } from './lib/remote.js'
 
 const STORAGE_KEY = 'mini-ghl-state-v1'
 
@@ -111,12 +112,6 @@ watch(
 
 let persistTimer = null
 
-function sanitizeAccount(account) {
-  const copy = JSON.parse(JSON.stringify(account))
-  if (copy.reactivation) copy.reactivation.running = false
-  return copy
-}
-
 async function loadRemote(session) {
   if (!supabase || !session) return
   try {
@@ -145,20 +140,13 @@ async function loadRemote(session) {
       })
     }
 
-    const toSeed = state.accounts.filter(
-      (a) => emptyIds.includes(a.id) && state.auth.orgRoles[a.id] === 'admin',
+    const seedRows = buildOrganizationRows(
+      state.accounts.filter((a) => emptyIds.includes(a.id)),
+      state.auth.orgRoles,
+      new Date().toISOString(),
     )
-    if (toSeed.length) {
-      const rows = toSeed.map((a) => ({
-        id: a.id,
-        name: a.name,
-        slug: a.id,
-        niche: a.niche,
-        brand_color: a.brand,
-        data: sanitizeAccount(a),
-        updated_at: new Date().toISOString(),
-      }))
-      const { error: se } = await supabase.from('organizations').upsert(rows, { onConflict: 'id' })
+    if (seedRows.length) {
+      const { error: se } = await supabase.from('organizations').upsert(seedRows, { onConflict: 'id' })
       if (!se) toast('Dados demo salvos no Supabase')
     }
 
@@ -172,15 +160,8 @@ async function persistRemote() {
   if (!supabase || !state.auth.session) return
   clearTimeout(persistTimer)
   persistTimer = setTimeout(async () => {
-    const rows = state.accounts.map((a) => ({
-      id: a.id,
-      name: a.name,
-      slug: a.id,
-      niche: a.niche,
-      brand_color: a.brand,
-      data: sanitizeAccount(a),
-      updated_at: new Date().toISOString(),
-    }))
+    const rows = buildOrganizationRows(state.accounts, state.auth.orgRoles, new Date().toISOString())
+    if (!rows.length) return
     const { error: e } = await supabase.from('organizations').upsert(rows, { onConflict: 'id' })
     if (e) toast(`Não foi possível salvar no Supabase: ${e.message}`, 'warning')
   }, 700)
