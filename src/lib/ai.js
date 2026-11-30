@@ -1,6 +1,6 @@
-import { getIntegrations, updateIntegrations } from './config'
-import { bridgeBase } from './whatsapp'
-import { NICHE_TEMPLATES } from '../data/seed'
+import { getIntegrations, updateIntegrations } from './config.js'
+import { bridgeBase } from './whatsapp.js'
+import { NICHE_TEMPLATES } from '../data/seed.js'
 
 const PROVIDER_BASES = {
   openai: 'https://api.openai.com/v1',

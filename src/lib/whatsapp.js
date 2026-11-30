@@ -1,4 +1,4 @@
-import { getIntegrations, updateIntegrations } from './config'
+import { getIntegrations, updateIntegrations } from './config.js'
 
 const PROVIDER_BASES = {
   openai: 'https://api.openai.com/v1',

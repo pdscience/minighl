@@ -1,17 +1,17 @@
 import { computed, reactive, watch } from 'vue'
-import { createSeedAccounts, NICHE_TEMPLATES } from './data/seed'
-import { supabase, isSupabaseConfigured } from './lib/supabase'
+import { createSeedAccounts, NICHE_TEMPLATES } from './data/seed.js'
+import { supabase, isSupabaseConfigured } from './lib/supabase.js'
 import {
   getIntegrationSnapshot, updateIntegrations, resetIntegrations, onIntegrationsChange,
-} from './lib/config'
+} from './lib/config.js'
 import {
   generateReply, summarizeLead, extractLead, testAI, isAIConfigured,
-} from './lib/ai'
+} from './lib/ai.js'
 import {
   sendText, isWhatsAppConfigured, checkConnection, getQRCode, configureWebhook,
   fetchBridgeMessages, configureWhatsApp, normalizePhone,
   getAutoReplyStatus, configureAutoReply, pauseAutoReply,
-} from './lib/whatsapp'
+} from './lib/whatsapp.js'
 
 const STORAGE_KEY = 'mini-ghl-state-v1'
 
