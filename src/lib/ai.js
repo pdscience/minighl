@@ -1,5 +1,5 @@
 import { getIntegrations, updateIntegrations } from './config.js'
-import { bridgeBase } from './whatsapp.js'
+import { bridgeBase, getWhatsAppConfig } from './whatsapp.js'
 import { NICHE_TEMPLATES } from '../data/seed.js'
 
 const PROVIDER_BASES = {
@@ -70,11 +70,12 @@ async function chat(messages, { maxTokens = 260, json = false } = {}) {
   const c = getAIConfig()
   const bridge = bridgeBase()
   if (bridge) {
+    const bridgeToken = getWhatsAppConfig().bridgeToken
     const response = await fetch(`${bridge}/ai/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(c.bridgeToken ? { Authorization: `Bearer ${c.bridgeToken}` } : {}),
+        ...(bridgeToken ? { Authorization: `Bearer ${bridgeToken}` } : {}),
       },
       body: JSON.stringify({ messages, maxTokens, json }),
     })
