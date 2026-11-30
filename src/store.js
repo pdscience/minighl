@@ -1,0 +1,760 @@
+import { computed, reactive, watch } from 'vue'
+import { createSeedAccounts, NICHE_TEMPLATES } from './data/seed'
+import { supabase, isSupabaseConfigured } from './lib/supabase'
+import {
+  getIntegrationSnapshot, updateIntegrations, resetIntegrations, onIntegrationsChange,
+} from './lib/config'
+import {
+  generateReply, summarizeLead, extractLead, testAI, isAIConfigured,
+} from './lib/ai'
+import {
+  sendText, isWhatsAppConfigured, checkConnection, getQRCode, configureWebhook,
+  fetchBridgeMessages, configureWhatsApp, normalizePhone,
+  getAutoReplyStatus, configureAutoReply, pauseAutoReply,
+} from './lib/whatsapp'
+
+const STORAGE_KEY = 'mini-ghl-state-v1'
+
+function restore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const data = JSON.parse(raw)
+    if (!Array.isArray(data.accounts) || !data.accounts.length) return null
+    data.accounts.forEach((a) => {
+      if (a.reactivation) a.reactivation.running = false
+    })
+    return data
+  } catch {
+    return null
+  }
+}
+
+const saved = restore()
+
+const state = reactive({
+  accounts: saved?.accounts || createSeedAccounts(),
+  activeAccountId: saved?.activeAccountId || 'dourados',
+  activeView: 'dashboard',
+  sidebarOpen: false,
+  accountMenuOpen: false,
+  toasts: [],
+  selectedContactId: null,
+  inboxFilter: 'all',
+  searchContacts: '',
+  reactivationTab: 'reactivation',
+  proposal: '',
+  integrations: getIntegrationSnapshot(),
+  whatsappStatus: { state: 'idle', label: 'Verificando conexão…', ok: false },
+  bridgeHealth: null,
+  autoReply: {
+    available: false, enabled: false, dryRun: false, allContacts: false,
+    allowlist: [], baseline: false, appOnline: false, paused: 0,
+    stats: {}, config: {}, loading: false, error: null,
+  },
+  qrCode: '',
+  lastInboundTs: 0,
+  pollingInbox: false,
+  auth: {
+    session: null,
+    user: null,
+    role: 'atendente',
+    orgRoles: {},
+    loading: isSupabaseConfigured,
+    error: null,
+    ready: false,
+    demo: false,
+  },
+})
+
+const activeAccount = computed(() =>
+  state.accounts.find((a) => a.id === state.activeAccountId) || state.accounts[0],
+)
+const brand = computed(() => activeAccount.value?.settings?.brand || activeAccount.value?.brand || '#0D9488')
+const selectedContact = computed(() =>
+  activeAccount.value?.contacts.find((c) => c.id === state.selectedContactId) || activeAccount.value?.contacts[0],
+)
+const filteredContacts = computed(() => {
+  const list = activeAccount.value?.contacts || []
+  if (state.inboxFilter === 'ai') return list.filter((c) => c.status === 'ai')
+  if (state.inboxFilter === 'human') return list.filter((c) => c.status === 'human')
+  return list
+})
+
+const dispatchTimers = new Map()
+let toastSeq = 0
+
+watch(
+  () => [brand.value, activeAccount.value?.settings?.assistant],
+  ([color]) => {
+    if (!color) return
+    document.documentElement.style.setProperty('--brand', color)
+    document.documentElement.style.setProperty('--brand-soft', `${color}14`)
+    document.documentElement.style.setProperty('--brand-ring', `${color}33`)
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', color)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => JSON.stringify({ accounts: state.accounts, activeAccountId: state.activeAccountId }),
+  (serialized) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, serialized)
+    } catch {
+    }
+    persistRemote()
+  },
+)
+
+let persistTimer = null
+
+function sanitizeAccount(account) {
+  const copy = JSON.parse(JSON.stringify(account))
+  if (copy.reactivation) copy.reactivation.running = false
+  return copy
+}
+
+async function loadRemote(session) {
+  if (!supabase || !session) return
+  try {
+    const { data: memberships } = await supabase
+      .from('memberships')
+      .select('organization_id, role')
+      .eq('user_id', session.user.id)
+    const list = memberships || []
+    state.auth.orgRoles = Object.fromEntries(list.map((m) => [m.organization_id, m.role]))
+    state.auth.role = state.auth.orgRoles[state.activeAccountId] || list[0]?.role || 'atendente'
+
+    const { data, error: e } = await supabase.from('organizations').select('id, name, data')
+    if (e) throw e
+    const emptyIds = []
+    if (Array.isArray(data) && data.length) {
+      data.forEach((row) => {
+        const index = state.accounts.findIndex((a) => a.id === row.id)
+        const remote = row.data && Object.keys(row.data).length ? row.data : null
+        if (!remote) {
+          emptyIds.push(row.id)
+          return
+        }
+        const merged = { ...remote, id: row.id, name: row.name || remote.name }
+        if (index >= 0) state.accounts[index] = merged
+        else state.accounts.push(merged)
+      })
+    }
+
+    const toSeed = state.accounts.filter(
+      (a) => emptyIds.includes(a.id) && state.auth.orgRoles[a.id] === 'admin',
+    )
+    if (toSeed.length) {
+      const rows = toSeed.map((a) => ({
+        id: a.id,
+        name: a.name,
+        slug: a.id,
+        niche: a.niche,
+        brand_color: a.brand,
+        data: sanitizeAccount(a),
+        updated_at: new Date().toISOString(),
+      }))
+      const { error: se } = await supabase.from('organizations').upsert(rows, { onConflict: 'id' })
+      if (!se) toast('Dados demo salvos no Supabase')
+    }
+
+    state.auth.ready = true
+  } catch (err) {
+    state.auth.error = err?.message || 'Falha ao carregar dados remotos'
+  }
+}
+
+async function persistRemote() {
+  if (!supabase || !state.auth.session) return
+  clearTimeout(persistTimer)
+  persistTimer = setTimeout(async () => {
+    const rows = state.accounts.map((a) => ({
+      id: a.id,
+      name: a.name,
+      slug: a.id,
+      niche: a.niche,
+      brand_color: a.brand,
+      data: sanitizeAccount(a),
+      updated_at: new Date().toISOString(),
+    }))
+    const { error: e } = await supabase.from('organizations').upsert(rows, { onConflict: 'id' })
+    if (e) toast(`Não foi possível salvar no Supabase: ${e.message}`, 'warning')
+  }, 700)
+}
+
+async function claimAccounts() {
+  if (!supabase || !state.auth.session) return
+  try {
+    await supabase.rpc('claim_demo_accounts')
+  } catch {
+    state.auth.error = 'Execute supabase/schema.sql no SQL Editor para ativar o backend.'
+  }
+}
+
+async function signIn(email, password) {
+  if (!supabase) return
+  state.auth.loading = true
+  state.auth.error = null
+  const { error: e } = await supabase.auth.signInWithPassword({ email, password })
+  if (e) state.auth.error = e.message
+  state.auth.loading = false
+}
+
+async function signUp(email, password, fullName) {
+  if (!supabase) return
+  state.auth.loading = true
+  state.auth.error = null
+  const { error: e } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { full_name: fullName } },
+  })
+  if (e) state.auth.error = e.message
+  else toast('Conta criada. Verifique seu e-mail se a confirmação estiver ativa.')
+  state.auth.loading = false
+}
+
+async function signOut() {
+  if (!supabase) return
+  await supabase.auth.signOut()
+  state.auth.session = null
+  state.auth.user = null
+  state.auth.ready = false
+  state.auth.orgRoles = {}
+  toast('Você saiu da conta')
+}
+
+async function initAuth() {
+  if (!supabase) return
+  const { data } = await supabase.auth.getSession()
+  const session = data.session || null
+  state.auth.session = session
+  state.auth.user = session?.user || null
+  state.auth.loading = false
+  if (session) {
+    await claimAccounts()
+    await loadRemote(session)
+  }
+  supabase.auth.onAuthStateChange(async (_event, next) => {
+    state.auth.session = next
+    state.auth.user = next?.user || null
+    state.auth.loading = false
+    if (next) {
+      await claimAccounts()
+      await loadRemote(next)
+    } else {
+      state.auth.ready = false
+      state.auth.orgRoles = {}
+    }
+  })
+}
+
+initAuth()
+
+function toast(text, type = 'success') {
+  const id = ++toastSeq
+  state.toasts.push({ id, text, type })
+  setTimeout(() => {
+    const i = state.toasts.findIndex((t) => t.id === id)
+    if (i !== -1) state.toasts.splice(i, 1)
+  }, 4800)
+}
+
+function setView(view) {
+  state.activeView = view
+  state.sidebarOpen = false
+  state.accountMenuOpen = false
+}
+
+function selectAccount(id) {
+  if (id === state.activeAccountId) {
+    state.accountMenuOpen = false
+    return
+  }
+  state.activeAccountId = id
+  state.auth.role = state.auth.orgRoles[id] || 'atendente'
+  state.selectedContactId = activeAccount.value.contacts[0]?.id || null
+  state.proposal = ''
+  state.accountMenuOpen = false
+  toast(`Agora você está em ${activeAccount.value.name}`)
+}
+
+function toggleAI() {
+  const a = activeAccount.value
+  a.aiEnabled = !a.aiEnabled
+  toast(a.aiEnabled ? 'IA ativada — atendendo automaticamente' : 'IA pausada — conversas com atendente humano', a.aiEnabled ? 'success' : 'warning')
+}
+
+function moveCard(cardId, fromStage, toStage) {
+  const funnel = activeAccount.value.funnel
+  const source = funnel[fromStage]
+  const target = funnel[toStage]
+  if (!source || !target || fromStage === toStage) return
+  const index = source.cards.findIndex((c) => c.id === cardId)
+  if (index === -1) return
+  const [card] = source.cards.splice(index, 1)
+  target.cards.push(card)
+  if (toStage === funnel.length - 1) {
+    if (supabase && state.auth.session) {
+      supabase.from('audit_log').insert({
+        organization_id: activeAccount.value.id,
+        user_id: state.auth.user?.id,
+        action: 'funnel.completed',
+        payload: { card: card.name, stage: target.title },
+      })
+    }
+    toast('Gatilho acionado: Pedido de avaliação Google agendado para daqui a 2h', 'trigger')
+  } else {
+    toast(`${card.name} avançou para “${target.title}”`)
+  }
+}
+
+function advanceCard(stageIndex, cardId) {
+  const funnel = activeAccount.value.funnel
+  if (stageIndex < funnel.length - 1) moveCard(cardId, stageIndex, stageIndex + 1)
+}
+
+function selectContact(id) {
+  state.selectedContactId = id
+  state.proposal = ''
+}
+
+async function sendMessage(text) {
+  const clean = (text || '').trim()
+  if (!clean || !selectedContact.value) return
+  const now = new Date()
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  const contact = selectedContact.value
+  const account = activeAccount.value
+  contact.messages.push({ from: 'human', text: clean, time })
+
+  if (supabase && state.auth.session) {
+    supabase.from('messages').insert({
+      organization_id: account.id,
+      contact_id: contact.id,
+      author_role: 'human',
+      body: clean,
+    })
+  }
+
+  if (isWhatsAppConfigured()) {
+    const result = await sendText(contact.phone, clean)
+    toast(result.ok ? 'Mensagem enviada pelo WhatsApp' : 'WhatsApp indisponível — mensagem registrada internamente', result.ok ? 'success' : 'warning')
+  }
+
+  if (contact.status === 'ai' && account.aiEnabled) {
+    const reply = await generateReply({ account, contact, userText: clean })
+    setTimeout(() => {
+      contact.messages.push({ from: 'ai', text: reply.text, time })
+      if (reply.source !== 'simulado') {
+        if (isWhatsAppConfigured()) sendText(contact.phone, reply.text)
+        toast(`Resposta gerada pela IA (${reply.source})`, 'ai')
+      }
+    }, isAIConfigured() ? 350 : 1100)
+  }
+}
+
+function takeOver() {
+  const contact = selectedContact.value
+  if (!contact) return
+  contact.status = 'human'
+  contact.messages.push({ from: 'system', text: 'Atendente assumiu a conversa — IA pausada para este contato.', time: 'agora' })
+  if (contact.phone && state.integrations.whatsapp.bridgeUrl) pauseAutoReply(contact.phone, 240)
+  toast(`Você assumiu a conversa com ${contact.name}`, 'warning')
+}
+
+function handBackToAI() {
+  const contact = selectedContact.value
+  if (!contact) return
+  contact.status = 'ai'
+  contact.messages.push({ from: 'system', text: 'Conversa devolvida para a IA.', time: 'agora' })
+  if (contact.phone && state.integrations.whatsapp.bridgeUrl) pauseAutoReply(contact.phone, 0)
+  toast(`IA voltou a atender ${contact.name}`)
+}
+
+async function generateProposal() {
+  const c = selectedContact.value
+  if (!c) return
+  const account = activeAccount.value
+  const t = NICHE_TEMPLATES[account.settings.template] || NICHE_TEMPLATES.odontologia
+  const fallback = `${account.settings.assistant} • Resumo rápido para ${c.name}\n\nInteresse: ${c.lead.interest}\n${c.lead.fieldLabel}: ${c.lead.fieldValue}\nUrgência: ${c.lead.urgency}\nMelhor horário: ${c.lead.bestTime}\nOrigem: ${c.lead.origin}\n\nProposta sugerida: ${t.aiMessage.replace('{nome}', c.name.split(' ')[0])}\n\nValor estimado: ${c.lead.value}`
+  state.proposal = isAIConfigured() ? 'Gerando resumo com IA…' : fallback
+  const result = await summarizeLead({ account, contact: c })
+  state.proposal = isAIConfigured() ? result.text : fallback
+  toast(result.source === 'simulado' ? 'Resumo rápido gerado' : `Resumo gerado pela IA (${result.source})`, 'ai')
+}
+
+function copyProposal() {
+  if (!state.proposal) return
+  navigator.clipboard?.writeText(state.proposal).then(
+    () => toast('Resumo copiado para a área de transferência'),
+    () => toast('Não foi possível copiar automaticamente', 'warning'),
+  )
+}
+
+function loadSampleList() {
+  const a = activeAccount.value
+  a.reactivation.fileName = 'clientes-inativos-exemplo.csv'
+  a.reactivation.sent = 0
+  a.reactivation.replies = 0
+  a.reactivation.booked = 0
+  a.reactivation.progress = 0
+  toast('15 clientes inativos carregados com sucesso')
+}
+
+function startReactivation() {
+  const a = activeAccount.value
+  const r = a.reactivation
+  if (r.running) return
+  if (!r.fileName) {
+    toast('Carregue uma lista antes de iniciar o disparo', 'warning')
+    return
+  }
+  r.running = true
+  r.progress = 0
+  const accountId = a.id
+  const timer = setInterval(() => {
+    const current = state.accounts.find((x) => x.id === accountId)
+    if (!current) return clearInterval(timer)
+    const rr = current.reactivation
+    rr.progress = Math.min(100, rr.progress + 2)
+    rr.sent = Math.min(15, Math.round((rr.progress / 100) * 15))
+    rr.replies = Math.round(rr.sent * 0.47)
+    rr.booked = Math.round(rr.replies * 0.36)
+    if (rr.progress >= 100) {
+      clearInterval(timer)
+      dispatchTimers.delete(accountId)
+      rr.running = false
+      if (supabase && state.auth.session) {
+        supabase.from('campaign_runs').insert({
+          organization_id: accountId,
+          campaign: rr.campaign,
+          total: 15,
+          sent: rr.sent,
+          replies: rr.replies,
+          booked: rr.booked,
+          status: 'done',
+        })
+      }
+      toast('Disparo concluído: 15 mensagens enviadas, 7 respostas e 2 reagendamentos', 'trigger')
+    }
+  }, 80)
+  dispatchTimers.set(accountId, timer)
+}
+
+function applyTemplate(key) {
+  const t = NICHE_TEMPLATES[key]
+  if (!t) return
+  const s = activeAccount.value.settings
+  s.template = key
+  s.knowledge = t.knowledge
+  s.assistant = t.assistant
+  s.tone = t.tone
+  toast(`Template ${t.label} aplicado — prompts e regras atualizados`, 'ai')
+}
+
+function saveSettings(draft) {
+  if (state.auth.session && state.auth.ready && state.auth.role !== 'admin') {
+    toast('Apenas administradores podem alterar configurações da empresa', 'warning')
+    return
+  }
+  Object.assign(activeAccount.value.settings, draft)
+  activeAccount.value.brand = draft.brand
+  activeAccount.value.niche = NICHE_TEMPLATES[draft.template]?.label || activeAccount.value.niche
+  toast('Configurações salvas e aplicadas em tempo real')
+  if (state.integrations.whatsapp.bridgeUrl) saveAutoReply({}, { silent: true })
+}
+
+function syncIntegrations() {
+  state.integrations = getIntegrationSnapshot()
+}
+
+async function refreshWhatsAppStatus() {
+  state.whatsappStatus = await checkConnection()
+  return state.whatsappStatus
+}
+
+function autoReplyPrompt(account) {
+  const t = NICHE_TEMPLATES[account?.settings?.template] || NICHE_TEMPLATES.odontologia
+  const s = account?.settings || {}
+  return [
+    `Você é ${s.assistant || t.assistant}, assistente virtual de ${account?.name || 'um negócio local'}.`,
+    `Nicho: ${account?.niche || t.label}. Tom de voz: ${s.tone || t.tone}.`,
+    'Responda sempre em Português do Brasil, de forma humanizada e objetiva.',
+    `Base de conhecimento da empresa: ${s.knowledge || t.knowledge}`,
+    'Se o cliente pedir algo fora desse contexto, avise que um atendente humano vai continuar o atendimento.',
+  ].join('\n')
+}
+
+function autoReplyPayload(account, patch = {}) {
+  return {
+    prompt: autoReplyPrompt(account),
+    assistantName: account?.settings?.assistant || 'Assistente',
+    ...patch,
+  }
+}
+
+function applyAutoReplyStatus(result) {
+  Object.assign(state.autoReply, {
+    available: true,
+    enabled: Boolean(result.enabled),
+    dryRun: Boolean(result.dryRun),
+    allContacts: Boolean(result.allContacts),
+    allowlist: Array.isArray(result.allowlist) ? result.allowlist : [],
+    baseline: Boolean(result.baseline),
+    appOnline: Boolean(result.appOnline),
+    paused: Number(result.paused || 0),
+    stats: result.stats || {},
+    config: result.config || {},
+    loading: false,
+    error: null,
+  })
+}
+
+async function refreshAutoReply() {
+  if (!state.integrations.whatsapp.bridgeUrl) return { ok: false, reason: 'bridge-not-configured' }
+  const result = await getAutoReplyStatus()
+  if (result.ok) applyAutoReplyStatus(result)
+  else Object.assign(state.autoReply, { available: false, loading: false, error: result.error || result.reason || 'offline' })
+  return result
+}
+
+async function saveAutoReply(patch = {}, { silent = false } = {}) {
+  if (!state.integrations.whatsapp.bridgeUrl) {
+    if (!silent) toast('Detecte o bridge antes de ativar a resposta automática', 'warning')
+    return { ok: false, error: 'bridge-offline' }
+  }
+  state.autoReply.loading = true
+  const result = await configureAutoReply(autoReplyPayload(activeAccount.value, patch))
+  state.autoReply.loading = false
+  if (!result.ok) {
+    state.autoReply.error = result.error || 'falha ao salvar'
+    if (!silent) toast(result.error || 'Falha ao salvar resposta automática', 'warning')
+    return result
+  }
+  applyAutoReplyStatus(result)
+  if (!silent) toast(result.enabled ? 'Resposta automática ativada no bridge' : 'Resposta automática desativada', result.enabled ? 'ai' : 'warning')
+  return result
+}
+
+function saveIntegrations(patch = {}) {
+  updateIntegrations(patch)
+  syncIntegrations()
+  toast('Integrações salvas e aplicadas em tempo real', 'ai')
+  refreshWhatsAppStatus()
+}
+
+function resetIntegrationDefaults() {
+  resetIntegrations()
+  syncIntegrations()
+  state.qrCode = ''
+  toast('Integrações restauradas para os valores do .env', 'warning')
+  refreshWhatsAppStatus()
+}
+
+async function loadQRCode() {
+  const result = await getQRCode()
+  state.qrCode = result.ok ? result.qrcode : ''
+  toast(result.ok ? 'QR Code gerado — leia com o WhatsApp' : (result.error || 'QR indisponível'), result.ok ? 'ai' : 'warning')
+  return result
+}
+
+async function detectBridge(url) {
+  const base = String(url || state.integrations.whatsapp.bridgeUrl || 'http://localhost:4300').replace(/\/$/, '')
+  try {
+    const response = await fetch(`${base}/health`)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const health = await response.json()
+    configureWhatsApp({ bridgeUrl: base })
+    syncIntegrations()
+    state.bridgeHealth = health
+    toast(
+      health.evolution?.configured
+        ? `Bridge conectado · Evolution ${health.evolution.instance || ''}`.trim()
+        : 'Bridge conectado — falta configurar EVOLUTION_* no servidor',
+      health.evolution?.configured ? 'ai' : 'warning',
+    )
+    await refreshWhatsAppStatus()
+    await refreshAutoReply()
+    if (state.autoReply.available) await saveAutoReply({}, { silent: true })
+    return { ok: true, health, url: base }
+  } catch (error) {
+    state.bridgeHealth = null
+    toast('Bridge não encontrado — rode "npm run bridge" na pasta do projeto', 'warning')
+    return { ok: false, error: error?.message || 'bridge-offline' }
+  }
+}
+
+async function saveWebhook(url) {
+  const result = await configureWebhook(url)
+  if (result.ok) configureWhatsApp({ webhookUrl: result.url })
+  syncIntegrations()
+  toast(result.ok ? 'Webhook configurado na Evolution API' : (result.error || 'Falha ao configurar webhook'), result.ok ? 'success' : 'warning')
+  return result
+}
+
+async function testAIConnection() {
+  const result = await testAI()
+  toast(result.ok ? `IA OK · ${result.provider}/${result.model}` : (result.error || 'Falha no teste'), result.ok ? 'ai' : 'warning')
+  return result
+}
+
+function nowTime() {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+function buildInboundContact(msg, account) {
+  const t = NICHE_TEMPLATES[account.settings.template] || NICHE_TEMPLATES.odontologia
+  return {
+    id: `wa-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: msg.name || 'Contato WhatsApp',
+    phone: msg.phone || '',
+    status: 'ai',
+    color: account.settings.brand || '#0D9488',
+    unread: 1,
+    messages: [],
+    lead: {
+      interest: 'A definir pela IA',
+      fieldLabel: t.fieldLabel,
+      fieldValue: t.fieldOptions[0],
+      urgency: t.urgencyOptions[t.urgencyOptions.length - 1],
+      bestTime: 'A definir',
+      origin: 'WhatsApp',
+      value: 'A calcular',
+    },
+  }
+}
+
+async function ingestInbound(msg) {
+  const account = activeAccount.value
+  if (!account) return
+  let contact = account.contacts.find(
+    (c) => c.phone && normalizePhone(c.phone) === normalizePhone(msg.phone),
+  )
+  if (!contact) {
+    contact = buildInboundContact(msg, account)
+    account.contacts.unshift(contact)
+    toast(`Novo contato via WhatsApp: ${contact.name}`, 'ai')
+  }
+  contact.messages.push({ from: 'contact', text: msg.text, time: nowTime() })
+  contact.unread = (contact.unread || 0) + 1
+
+  if (account.aiEnabled && contact.status === 'ai') {
+    const reply = await generateReply({ account, contact, userText: msg.text })
+    setTimeout(() => {
+      contact.messages.push({ from: 'ai', text: reply.text, time: nowTime() })
+      if (reply.source !== 'simulado') {
+        if (isWhatsAppConfigured()) sendText(contact.phone, reply.text)
+        toast(`IA respondeu ${contact.name} no WhatsApp`, 'ai')
+      }
+    }, isAIConfigured() ? 300 : 800)
+
+    const fields = await extractLead({ account, contact })
+    if (fields) {
+      if (fields.interest) contact.lead.interest = fields.interest
+      if (fields.fieldValue) contact.lead.fieldValue = fields.fieldValue
+      if (fields.urgency) contact.lead.urgency = fields.urgency
+      if (fields.bestTime) contact.lead.bestTime = fields.bestTime
+      if (fields.summary) contact.lead.summary = fields.summary
+    }
+  }
+}
+
+const seenInbound = new Set()
+
+async function pollInbound() {
+  if (state.pollingInbox || !state.integrations.whatsapp.bridgeUrl) return
+  state.pollingInbox = true
+  try {
+    const result = await fetchBridgeMessages(state.lastInboundTs)
+    if (!result.ok || !result.messages.length) return
+    for (const msg of result.messages) {
+      if (seenInbound.has(msg.id)) continue
+      seenInbound.add(msg.id)
+      state.lastInboundTs = Math.max(state.lastInboundTs, msg.timestamp || 0)
+      await ingestInbound(msg)
+    }
+  } finally {
+    state.pollingInbox = false
+  }
+}
+
+let pollTimer = null
+
+function startInboxPolling() {
+  if (pollTimer) return
+  pollTimer = setInterval(pollInbound, 7000)
+  pollInbound()
+  toast('Inbox do WhatsApp em sincronização automática', 'ai')
+}
+
+function stopInboxPolling() {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = null
+}
+
+onIntegrationsChange(() => {
+  syncIntegrations()
+  if (state.integrations.whatsapp.bridgeUrl) startInboxPolling()
+  else stopInboxPolling()
+  refreshWhatsAppStatus()
+  refreshAutoReply()
+})
+
+if (state.integrations.whatsapp.bridgeUrl) startInboxPolling()
+refreshWhatsAppStatus()
+refreshAutoReply()
+
+export function useStore() {
+  return {
+    state,
+    activeAccount,
+    brand,
+    selectedContact,
+    filteredContacts,
+    toast,
+    setView,
+    selectAccount,
+    toggleAI,
+    moveCard,
+    advanceCard,
+    selectContact,
+    sendMessage,
+    takeOver,
+    handBackToAI,
+    generateProposal,
+    copyProposal,
+    loadSampleList,
+    startReactivation,
+    applyTemplate,
+    saveSettings,
+    saveIntegrations,
+    resetIntegrationDefaults,
+    refreshWhatsAppStatus,
+    refreshAutoReply,
+    saveAutoReply,
+    loadQRCode,
+    saveWebhook,
+    detectBridge,
+    testAIConnection,
+    startInboxPolling,
+    stopInboxPolling,
+    signIn,
+    signUp,
+    signOut,
+    enterDemo: () => { state.auth.demo = true },
+    backendStatus: computed(() => ({
+      supabase: isSupabaseConfigured,
+      ai: isAIConfigured(),
+      whatsapp: isWhatsAppConfigured(),
+      aiProvider: state.integrations.ai.provider,
+      aiModel: state.integrations.ai.model,
+      whatsappProvider: state.integrations.whatsapp.provider,
+      bridge: Boolean(state.integrations.whatsapp.bridgeUrl),
+    })),
+  }
+}
