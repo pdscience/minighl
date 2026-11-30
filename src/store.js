@@ -12,6 +12,7 @@ import {
   fetchBridgeMessages, configureWhatsApp, normalizePhone,
   getAutoReplyStatus, configureAutoReply, pauseAutoReply,
 } from './lib/whatsapp.js'
+import { restoreInbound, nextInbound } from './lib/inbound.js'
 
 const STORAGE_KEY = 'mini-ghl-state-v1'
 
@@ -53,7 +54,7 @@ const state = reactive({
     stats: {}, config: {}, loading: false, error: null,
   },
   qrCode: '',
-  lastInboundTs: 0,
+  inbound: restoreInbound(saved?.inbound),
   pollingInbox: false,
   auth: {
     session: null,
@@ -98,7 +99,7 @@ watch(
 )
 
 watch(
-  () => JSON.stringify({ accounts: state.accounts, activeAccountId: state.activeAccountId }),
+  () => JSON.stringify({ accounts: state.accounts, activeAccountId: state.activeAccountId, inbound: state.inbound }),
   (serialized) => {
     try {
       localStorage.setItem(STORAGE_KEY, serialized)
@@ -664,18 +665,16 @@ async function ingestInbound(msg) {
   }
 }
 
-const seenInbound = new Set()
-
 async function pollInbound() {
   if (state.pollingInbox || !state.integrations.whatsapp.bridgeUrl) return
   state.pollingInbox = true
   try {
-    const result = await fetchBridgeMessages(state.lastInboundTs)
+    const result = await fetchBridgeMessages(state.inbound.lastTs)
     if (!result.ok || !result.messages.length) return
     for (const msg of result.messages) {
-      if (seenInbound.has(msg.id)) continue
-      seenInbound.add(msg.id)
-      state.lastInboundTs = Math.max(state.lastInboundTs, msg.timestamp || 0)
+      const next = nextInbound(state.inbound, msg)
+      state.inbound = next.state
+      if (!next.ingest) continue
       await ingestInbound(msg)
     }
   } finally {
