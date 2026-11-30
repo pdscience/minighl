@@ -678,12 +678,18 @@ async function evolutionQR() {
 
 async function readBody(req, res) {
   let body = ''
+  let tooLarge = false
   for await (const chunk of req) {
+    if (tooLarge) continue
     body += chunk
     if (Buffer.byteLength(body, 'utf8') > MAX_BODY_BYTES) {
-      json(res, 413, { ok: false, error: 'corpo muito grande' })
-      return null
+      tooLarge = true
+      body = ''
     }
+  }
+  if (tooLarge) {
+    json(res, 413, { ok: false, error: 'corpo muito grande' })
+    return null
   }
   return body
 }

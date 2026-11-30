@@ -41,3 +41,26 @@ test('corpo maior que 1 MB é rejeitado com 413', async () => {
   })
   assert.equal(response.status, 413)
 })
+
+test('handler drena todas as chunks antes de responder 413', async () => {
+  const { Readable } = await import('node:stream')
+  let consumed = 0
+  const req = Readable.from((function* () {
+    for (let i = 0; i < 20; i += 1) {
+      consumed += 1
+      yield 'x'.repeat(100_000)
+    }
+  })())
+  req.method = 'POST'
+  req.url = '/ai/chat?token=token-de-teste'
+  req.headers = { host: 'localhost' }
+  const res = {
+    headers: {},
+    setHeader(key, value) { this.headers[key] = value },
+    writeHead(status) { this.statusCode = status },
+    end(chunk) { this.body = String(chunk || '') },
+  }
+  await createBridgeHandler(req, res)
+  assert.equal(res.statusCode, 413)
+  assert.equal(consumed, 20)
+})
