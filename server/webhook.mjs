@@ -1,7 +1,7 @@
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DATA_FILE = path.join(__dirname, '.bridge-data.json')
@@ -9,6 +9,7 @@ const PORT = Number(process.env.BRIDGE_PORT || 4300)
 const HOST = process.env.BRIDGE_HOST || '127.0.0.1'
 const TOKEN = process.env.BRIDGE_TOKEN || ''
 const MAX_MESSAGES = 2000
+const MAX_BODY_BYTES = 1_000_000
 
 const EVO = {
   url: String(process.env.EVOLUTION_URL || process.env.VITE_WHATSAPP_API_URL || '').replace(/\/$/, ''),
@@ -675,13 +676,19 @@ async function evolutionQR() {
   throw lastError || new Error('Falha ao buscar QR Code')
 }
 
-async function readBody(req) {
+async function readBody(req, res) {
   let body = ''
-  for await (const chunk of req) body += chunk
+  for await (const chunk of req) {
+    body += chunk
+    if (Buffer.byteLength(body, 'utf8') > MAX_BODY_BYTES) {
+      json(res, 413, { ok: false, error: 'corpo muito grande' })
+      return null
+    }
+  }
   return body
 }
 
-const server = http.createServer(async (req, res) => {
+export async function createBridgeHandler(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
 
   if (req.method === 'OPTIONS') return json(res, 204, {})
@@ -733,7 +740,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/send' && req.method === 'POST') {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
     try {
-      const body = JSON.parse((await readBody(req)) || '{}')
+      const raw = await readBody(req, res)
+      if (raw === null) return
+      const body = JSON.parse(raw || '{}')
       const text = String(body.text || '').trim()
       if (!body.phone || !text) return json(res, 400, { ok: false, error: 'phone e text são obrigatórios' })
       const result = evoReady() ? await sendViaEvolution(body.phone, text) : await sendViaMeta(body.phone, text)
@@ -746,7 +755,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/ai/chat' && req.method === 'POST') {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
     try {
-      const body = JSON.parse((await readBody(req)) || '{}')
+      const raw = await readBody(req, res)
+      if (raw === null) return
+      const body = JSON.parse(raw || '{}')
       if (!Array.isArray(body.messages) || !body.messages.length) {
         return json(res, 400, { ok: false, error: 'messages é obrigatório' })
       }
@@ -769,7 +780,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/auto-reply/config' && req.method === 'POST') {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
     try {
-      const body = JSON.parse((await readBody(req)) || '{}')
+      const raw = await readBody(req, res)
+      if (raw === null) return
+      const body = JSON.parse(raw || '{}')
       return json(res, 200, { ok: true, ...applyAutoConfig(body) })
     } catch (error) {
       return json(res, 400, { ok: false, error: error.message })
@@ -779,7 +792,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/auto-reply/pause' && req.method === 'POST') {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
     try {
-      const body = JSON.parse((await readBody(req)) || '{}')
+      const raw = await readBody(req, res)
+      if (raw === null) return
+      const body = JSON.parse(raw || '{}')
       const phone = phoneDigits(body.phone)
       if (!phone) return json(res, 400, { ok: false, error: 'phone é obrigatório' })
       const minutes = Number(body.minutes || 0)
@@ -800,7 +815,9 @@ const server = http.createServer(async (req, res) => {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
     try {
       if (!aiReady()) throw new Error('IA não configurada no servidor')
-      const body = JSON.parse((await readBody(req)) || '{}')
+      const raw = await readBody(req, res)
+      if (raw === null) return
+      const body = JSON.parse(raw || '{}')
       const text = String(body.text || '').trim()
       if (!text) return json(res, 400, { ok: false, error: 'text é obrigatório' })
       const phone = phoneDigits(body.phone)
@@ -827,7 +844,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && ['/webhook/evolution', '/webhook/meta'].includes(url.pathname)) {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
     try {
-      const parsed = JSON.parse((await readBody(req)) || '{}')
+      const raw = await readBody(req, res)
+      if (raw === null) return
+      const parsed = JSON.parse(raw || '{}')
       const inserted = url.pathname === '/webhook/meta' ? parseMeta(parsed) : parseEvolution(parsed)
       return json(res, 200, { ok: true, received: inserted.length })
     } catch (error) {
@@ -836,13 +855,17 @@ const server = http.createServer(async (req, res) => {
   }
 
   return json(res, 404, { error: 'not found' })
-})
+}
 
-server.listen(PORT, HOST, () => {
-  console.log(`[bridge] ouvindo em http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`)
-  console.log(`[bridge] Evolution: ${evoReady() ? `${EVO.url} · instância ${EVO.instance}` : 'não configurada (defina EVOLUTION_URL/API_KEY/INSTANCE)'}`)
-  console.log(`[bridge] IA: ${aiReady() ? `${AI.provider}/${aiModel()}` : 'não configurada (defina AI_API_KEY)'}`)
-  console.log(`[bridge] auth: ${TOKEN ? 'token obrigatório' : 'aberta (defina BRIDGE_TOKEN para produção)'}`)
-  console.log(`[bridge] auto-resposta: ${autoConfig.enabled ? (autoConfig.dryRun ? 'ativa (dry-run)' : 'ativa') : 'desativada'} · ${autoConfig.allContacts ? 'todos os contatos' : `allowlist (${autoConfig.allowlist.length})`}`)
-  startAutoReplyLoop()
-})
+const server = http.createServer(createBridgeHandler)
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  server.listen(PORT, HOST, () => {
+    console.log(`[bridge] ouvindo em http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`)
+    console.log(`[bridge] Evolution: ${evoReady() ? `${EVO.url} · instância ${EVO.instance}` : 'não configurada (defina EVOLUTION_URL/API_KEY/INSTANCE)'}`)
+    console.log(`[bridge] IA: ${aiReady() ? `${AI.provider}/${aiModel()}` : 'não configurada (defina AI_API_KEY)'}`)
+    console.log(`[bridge] auth: ${TOKEN ? 'token obrigatório' : 'aberta (defina BRIDGE_TOKEN para produção)'}`)
+    console.log(`[bridge] auto-resposta: ${autoConfig.enabled ? (autoConfig.dryRun ? 'ativa (dry-run)' : 'ativa') : 'desativada'} · ${autoConfig.allContacts ? 'todos os contatos' : `allowlist (${autoConfig.allowlist.length})`}`)
+    startAutoReplyLoop()
+  })
+}
