@@ -1,8 +1,8 @@
 <script setup>
-import { ChevronDown, Check, MessageCircle, Bot, Pause, Menu, Bell, ShieldCheck, RefreshCw } from 'lucide-vue-next'
+import { ChevronDown, Check, LogOut, MessageCircle, Bot, Pause, Menu, Bell, ShieldCheck, RefreshCw } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, backendStatus } = useStore()
+const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, backendStatus, signOut } = useStore()
 </script>
 
 <template>
@@ -89,6 +89,10 @@ const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, ba
           </span>
         </button>
 
+        <button class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold transition border-slate-200 bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600" @click="signOut">
+          <LogOut :size="14" />
+          <span class="hidden sm:inline">Sair</span>
+        </button>
         <button class="relative hidden rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 sm:block" aria-label="Notificações">
           <Bell :size="18" />
           <span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
