@@ -34,6 +34,11 @@ export function mergeRemoteAccounts(localAccounts, remoteRows, orgRoles, activeA
   return { accounts, activeAccountId: nextActiveId, emptyIds }
 }
 
+export async function insertCampaignRun(client, payload) {
+  const { data, error } = await client.from('campaign_runs').insert(payload)
+  return { ok: !error, error: error ? error.message : null }
+}
+
 export function buildOrganizationRows(accounts, orgRoles, now) {
   const roles = orgRoles || {}
   const list = Array.isArray(accounts) ? accounts : []

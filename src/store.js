@@ -13,7 +13,11 @@ import {
   getAutoReplyStatus, configureAutoReply, pauseAutoReply,
 } from './lib/whatsapp.js'
 import { restoreInbound, nextInbound } from './lib/inbound.js'
-import { buildOrganizationRows, mergeRemoteAccounts } from './lib/remote.js'
+import {
+  buildOrganizationRows,
+  insertCampaignRun,
+  mergeRemoteAccounts,
+} from './lib/remote.js'
 
 const STORAGE_KEY = 'mini-ghl-state-v1'
 
@@ -389,7 +393,7 @@ function startReactivation() {
   r.running = true
   r.progress = 0
   const accountId = a.id
-  const timer = setInterval(() => {
+  const timer = setInterval(async () => {
     const current = state.accounts.find((x) => x.id === accountId)
     if (!current) return clearInterval(timer)
     const rr = current.reactivation
@@ -402,7 +406,7 @@ function startReactivation() {
       dispatchTimers.delete(accountId)
       rr.running = false
       if (supabase && state.auth.session) {
-        supabase.from('campaign_runs').insert({
+        const result = await insertCampaignRun(supabase, {
           organization_id: accountId,
           campaign: rr.campaign,
           total: 15,
@@ -411,8 +415,14 @@ function startReactivation() {
           booked: rr.booked,
           status: 'done',
         })
+        if (result.error) {
+          toast(`Falha ao gravar campanha no Supabase: ${result.error}`, 'warning')
+        } else {
+          toast('Disparo concluído: 15 mensagens enviadas, 7 respostas e 2 reagendamentos', 'trigger')
+        }
+      } else {
+        toast('Disparo concluído (sem salvar no Supabase)', 'warning')
       }
-      toast('Disparo concluído: 15 mensagens enviadas, 7 respostas e 2 reagendamentos', 'trigger')
     }
   }, 80)
   dispatchTimers.set(accountId, timer)
