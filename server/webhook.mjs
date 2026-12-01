@@ -695,6 +695,58 @@ async function evolutionQR() {
   throw lastError || new Error('Falha ao buscar QR Code')
 }
 
+async function readMultipart(req, res) {
+  const chunks = []
+  let total = 0
+  for await (const chunk of req) {
+    total += chunk.length
+    if (total > 15 * 1024 * 1024) {
+      json(res, 413, { ok: false, error: 'arquivo muito grande (máx 15MB)' })
+      return null
+    }
+    chunks.push(chunk)
+  }
+  const contentType = String(req.headers['content-type'] || '')
+  const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i)
+  if (!boundaryMatch) {
+    json(res, 400, { ok: false, error: 'multipart boundary ausente' })
+    return null
+  }
+  const boundary = boundaryMatch[1] || boundaryMatch[2]
+  const buffer = Buffer.concat(chunks)
+  const fields = {}
+  let file = null
+  const separator = Buffer.from(`--${boundary}`)
+  let start = buffer.indexOf(separator)
+  while (start !== -1) {
+    let next = buffer.indexOf(separator, start + separator.length)
+    if (next === -1) break
+    let part = buffer.subarray(start + separator.length, next)
+    if (part.subarray(0, 2).toString() === '\r\n') part = part.subarray(2)
+    if (part.subarray(-2).toString() === '\r\n') part = part.subarray(0, -2)
+    const headerEnd = part.indexOf('\r\n\r\n')
+    if (headerEnd === -1) { start = next; continue }
+    const headerText = part.subarray(0, headerEnd).toString()
+    const body = part.subarray(headerEnd + 4)
+    const nameMatch = headerText.match(/name="([^"]+)"/i)
+    const filenameMatch = headerText.match(/filename="([^"]+)"/i)
+    const contentTypeMatch = headerText.match(/Content-Type:\s*([^\r\n]+)/i)
+    if (nameMatch) {
+      if (filenameMatch) {
+        file = {
+          name: filenameMatch[1],
+          type: contentTypeMatch ? contentTypeMatch[1].trim() : 'application/octet-stream',
+          data: body,
+        }
+      } else {
+        fields[nameMatch[1]] = body.toString()
+      }
+    }
+    start = next
+  }
+  return { fields, file }
+}
+
 async function readBody(req, res) {
   let body = ''
   let tooLarge = false
@@ -784,6 +836,44 @@ export async function createBridgeHandler(req, res) {
       if (!body.phone || !text) return json(res, 400, { ok: false, error: 'phone e text são obrigatórios' })
       const result = evoReady() ? await sendViaEvolution(body.phone, text) : await sendViaMeta(body.phone, text)
       return json(res, 200, result)
+    } catch (error) {
+      return json(res, 400, { ok: false, error: error.message })
+    }
+  }
+
+  if (url.pathname === '/send-media' && req.method === 'POST') {
+    if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
+
+    const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
+    const rateLimit = rateLimitCheck(clientIp)
+    if (!rateLimit.allowed) {
+      return json(res, 429, { ok: false, error: 'Limite de mensagens excedido.', retryAfter: rateLimit.retryAfter })
+    }
+    if (!evoReady()) return json(res, 400, { ok: false, error: 'Evolution não configurada' })
+
+    try {
+      const { fields, file } = await readMultipart(req, res) || {}
+      if (!fields || !file) return json(res, 400, { ok: false, error: 'phone e arquivo são obrigatórios' })
+      const number = normalizePhone(fields.phone)
+      if (!number) return json(res, 400, { ok: false, error: 'phone inválido' })
+
+      const form = new FormData()
+      form.append('number', number)
+      form.append('mediaFile', new Blob([file.data], { type: file.type }), file.name)
+      if (fields.caption) form.append('caption', fields.caption)
+
+      const response = await fetch(`${EVO.url}/message/sendMedia/${encodeURIComponent(EVO.instance)}`, {
+        method: 'POST',
+        headers: { apikey: EVO.key },
+        body: form,
+      })
+      const text = await response.text()
+      let payload = {}
+      try { payload = text ? JSON.parse(text) : {} } catch {}
+      if (!response.ok) {
+        return json(res, 502, { ok: false, error: payload?.message || `Evolution HTTP ${response.status}` })
+      }
+      return json(res, 200, { ok: true, id: payload?.key?.id, provider: 'evolution' })
     } catch (error) {
       return json(res, 400, { ok: false, error: error.message })
     }

@@ -50,6 +50,17 @@ export async function insertAuditLog(client, payload) {
   return { ok: !error, error: error ? error.message : null }
 }
 
+export async function insertTemplate(client, payload) {
+  const { data, error } = await client.from('message_templates').insert(payload)
+  return { ok: !error, error: error ? error.message : null }
+}
+
+export function fillTemplate(text, variables = {}) {
+  return String(text || '').replace(/\{(\w+)\}/g, (match, key) => {
+    return Object.prototype.hasOwnProperty.call(variables, key) ? String(variables[key]) : match
+  })
+}
+
 export function ensureAccountData(account) {
   const copy = { ...account }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { insertCampaignRun, insertMessage, insertAuditLog, ensureAccountData } from '../src/lib/remote.js'
+import { insertCampaignRun, insertMessage, insertAuditLog, ensureAccountData, fillTemplate, insertTemplate } from '../src/lib/remote.js'
 
 const payload = {
   organization_id: 'dourados',
@@ -174,4 +174,53 @@ test('ensureAccountData funciona com account totalmente vazio', () => {
   assert.equal(result.name, undefined)
   assert.equal(result.data.settings.assistant, 'Assistente')
   assert.equal(Array.isArray(result.data.kpis), true)
+})
+
+test('fillTemplate substitui variáveis pelo nome', () => {
+  const result = fillTemplate('Olá, {nome}! Tudo bem?', { nome: 'odisney' })
+  assert.equal(result, 'Olá, odisney! Tudo bem?')
+})
+
+test('fillTemplate substitui múltiplas variáveis', () => {
+  const result = fillTemplate('Oi {nome}, seu horário é {horario}.', { nome: 'Ana', horario: '9h' })
+  assert.equal(result, 'Oi Ana, seu horário é 9h.')
+})
+
+test('fillTemplate mantém variáveis desconhecidas', () => {
+  const result = fillTemplate('Oi {nome}, {desconhecido}.', { nome: 'Ana' })
+  assert.equal(result, 'Oi Ana, {desconhecido}.')
+})
+
+test('fillTemplate lida com texto sem variáveis', () => {
+  assert.equal(fillTemplate('Olá!', {}), 'Olá!')
+})
+
+test('insertTemplate grava template com sucesso', async () => {
+  const client = {
+    from: () => ({
+      insert: async () => ({ data: [{ id: 'x' }], error: null }),
+    }),
+  }
+  const result = await insertTemplate(client, {
+    organization_id: 'dourados',
+    name: 'Saudação',
+    text: 'Olá, {nome}!',
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.error, null)
+})
+
+test('insertTemplate devolve erro quando o banco rejeita', async () => {
+  const client = {
+    from: () => ({
+      insert: async () => ({ data: null, error: { message: 'Falha RLS' } }),
+    }),
+  }
+  const result = await insertTemplate(client, {
+    organization_id: 'dourados',
+    name: 'Saudação',
+    text: 'Olá, {nome}!',
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.error, 'Falha RLS')
 })

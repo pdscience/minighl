@@ -15,9 +15,11 @@ import {
 import { restoreInbound, nextInbound } from './lib/inbound.js'
 import {
   buildOrganizationRows,
+  fillTemplate,
   insertAuditLog,
   insertCampaignRun,
   insertMessage,
+  insertTemplate,
   mergeRemoteAccounts,
 } from './lib/remote.js'
 
@@ -52,6 +54,7 @@ const state = reactive({
   searchContacts: '',
   reactivationTab: 'reactivation',
   proposal: '',
+  templates: [],
   integrations: getIntegrationSnapshot(),
   whatsappStatus: { state: 'idle', label: 'Verificando conexão…', ok: false },
   bridgeHealth: null,
@@ -159,6 +162,16 @@ async function loadRemote(session) {
         }
       }
       state.auth.orgUsers = orgUsersMap
+    }
+
+    // Carregar templates de mensagem da organização ativa
+    if (state.activeAccountId) {
+      const { data: templates } = await supabase
+        .from('message_templates')
+        .select('id, name, text')
+        .eq('organization_id', state.activeAccountId)
+        .order('name')
+      state.templates = templates || []
     }
 
     const seedRows = buildOrganizationRows(
@@ -898,6 +911,39 @@ export function useStore() {
       } catch (error) {
         console.error('Erro ao carregar usuários:', error)
       }
+    },
+
+    async loadTemplates() {
+      if (!supabase || !state.auth.session || !state.activeAccountId) return
+      const { data } = await supabase
+        .from('message_templates')
+        .select('id, name, text')
+        .eq('organization_id', state.activeAccountId)
+        .order('name')
+      state.templates = data || []
+    },
+
+    async addTemplate(name, text) {
+      if (!supabase || !state.auth.session || !state.activeAccountId) return
+      if (!name?.trim() || !text?.trim()) {
+        toast('Informe nome e texto do modelo', 'warning')
+        return
+      }
+      const result = await insertTemplate(supabase, {
+        organization_id: state.activeAccountId,
+        name: name.trim(),
+        text: text.trim(),
+      })
+      if (result.error) {
+        toast(`Erro ao salvar modelo: ${result.error}`, 'warning')
+        return
+      }
+      await useStore().loadTemplates()
+      toast('Modelo salvo com sucesso', 'success')
+    },
+
+    filledTemplate(template, variables) {
+      return fillTemplate(template, variables)
     },
 
     enterDemo: () => { state.auth.demo = true },

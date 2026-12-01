@@ -133,6 +133,51 @@ export async function sendText(phone, text, options = {}) {
   }
 }
 
+export async function sendMedia(phone, file, caption = '') {
+  const c = getWhatsAppConfig()
+  if (!isWhatsAppConfigured()) return { ok: false, reason: 'not-configured' }
+  const number = normalizePhone(phone)
+  if (!number || !file) return { ok: false, reason: 'invalid-input' }
+
+  try {
+    if (bridgeBase()) {
+      const form = new FormData()
+      form.append('phone', number)
+      form.append('caption', String(caption || ''))
+      form.append('file', file)
+      const headers = { ...(c.bridgeToken ? { Authorization: `Bearer ${c.bridgeToken}` } : {}) }
+      const response = await fetch(`${bridgeBase()}/send-media`, {
+        method: 'POST',
+        headers,
+        body: form,
+      })
+      const json = await parseResponse(response)
+      if (response.ok && json?.ok !== false) {
+        return { ok: true, provider: 'bridge', id: json?.id }
+      }
+      return { ok: false, provider: 'bridge', reason: json?.error || `HTTP ${response.status}` }
+    }
+
+    if (c.provider === 'meta') {
+      return { ok: false, reason: 'midia-nao-suportada-meta' }
+    }
+
+    const form = new FormData()
+    form.append('number', number)
+    form.append('media', file)
+    if (caption) form.append('caption', caption)
+    const response = await fetch(`${c.apiUrl.replace(/\/$/, '')}/message/sendMedia/${encodeURIComponent(c.instance)}`, {
+      method: 'POST',
+      headers: { apikey: c.apiKey },
+      body: form,
+    })
+    const json = await parseResponse(response)
+    return { ok: response.ok, provider: 'evolution', id: json?.key?.id }
+  } catch (error) {
+    return { ok: false, reason: error?.message || 'network-error' }
+  }
+}
+
 export async function checkConnection() {
   const c = getWhatsAppConfig()
   if (!isWhatsAppConfigured()) return { ok: false, state: 'not-configured', label: 'Não configurado' }

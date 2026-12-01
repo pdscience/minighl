@@ -3,14 +3,43 @@ import { ref, computed, watch, nextTick } from 'vue'
 import {
   MessagesSquare, Search, Bot, UserRound, Send, PauseCircle, PlayCircle,
   Sparkles, Phone, Copy, Clock3, Globe, Tag, Zap, ArrowLeft, CheckCheck,
+  FileText, Paperclip,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
+import { sendMedia } from '../lib/whatsapp'
 
-const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal } = useStore()
+const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal, filledTemplate, toast } = useStore()
 
 const draft = ref('')
 const mobilePane = ref('list')
 const chatScroll = ref(null)
+const showTemplates = ref(false)
+const fileInput = ref(null)
+const sendingFile = ref(false)
+
+async function onFileSelected(event) {
+  const file = event.target.files?.[0]
+  if (!file || !selectedContact.value) return
+  sendingFile.value = true
+  try {
+    const result = await sendMedia(selectedContact.value.phone, file, draft.value.trim())
+    if (result.ok) {
+      toast('Arquivo enviado pelo WhatsApp', 'success')
+      draft.value = ''
+    } else {
+      toast(`Falha ao enviar arquivo: ${result.reason || result.error || 'erro'}`, 'warning')
+    }
+  } finally {
+    sendingFile.value = false
+    event.target.value = ''
+  }
+}
+
+function applyTemplate(template) {
+  const name = selectedContact.value?.name || ''
+  draft.value = filledTemplate(template.text, { nome: name.split(' ')[0] || name })
+  showTemplates.value = false
+}
 
 const filters = [
   { id: 'all', label: 'Todos' },
@@ -152,9 +181,29 @@ watch(
             </div>
           </div>
 
-          <form class="flex items-center gap-2 border-t border-slate-100 p-3" @submit.prevent="submit">
-            <input v-model="draft" class="field !py-2.5 !text-[12px]" placeholder="Escreva uma resposta..." />
-            <button type="submit" class="btn-brand !h-[38px] !w-[38px] !rounded-xl !p-0" aria-label="Enviar mensagem"><Send :size="15" /></button>
+          <form class="border-t border-slate-100 p-3" @submit.prevent="submit">
+            <div v-if="showTemplates && state.templates.length" class="mb-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
+              <button v-for="t in state.templates" :key="t.id" type="button"
+                class="block w-full rounded-lg px-2.5 py-2 text-left transition hover:bg-white"
+                @click="applyTemplate(t)">
+                <p class="text-[11px] font-bold text-slate-700">{{ t.name }}</p>
+                <p class="truncate text-[10px] text-slate-400">{{ t.text }}</p>
+              </button>
+            </div>
+            <p v-if="showTemplates && !state.templates.length" class="mb-2 rounded-xl bg-amber-50 p-2 text-[10px] text-amber-700">
+              Nenhum modelo cadastrado ainda.
+            </p>
+            <div class="flex items-center gap-2">
+              <button type="button" class="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50" title="Modelos de mensagem" @click="showTemplates = !showTemplates">
+                <FileText :size="16" />
+              </button>
+              <button type="button" class="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50" title="Anexar imagem, áudio ou documento" @click="fileInput.click()">
+                <Paperclip :size="16" />
+              </button>
+              <input ref="fileInput" type="file" class="hidden" accept="image/*,audio/*,.pdf,.doc,.docx,.txt" @change="onFileSelected" />
+              <input v-model="draft" class="field !py-2.5 !text-[12px]" placeholder="Escreva uma resposta..." />
+              <button type="submit" class="btn-brand !h-[38px] !w-[38px] !rounded-xl !p-0" aria-label="Enviar mensagem"><Send :size="15" /></button>
+            </div>
           </form>
         </template>
       </section>
