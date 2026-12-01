@@ -133,6 +133,22 @@ export async function sendText(phone, text, options = {}) {
   }
 }
 
+function mediaKind(type = '') {
+  if (type.startsWith('image/')) return 'image'
+  if (type.startsWith('video/')) return 'video'
+  if (type.startsWith('audio/')) return 'audio'
+  return 'document'
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '')
+    reader.onerror = () => reject(new Error('falha ao ler arquivo'))
+    reader.readAsDataURL(file)
+  })
+}
+
 export async function sendMedia(phone, file, caption = '') {
   const c = getWhatsAppConfig()
   if (!isWhatsAppConfigured()) return { ok: false, reason: 'not-configured' }
@@ -140,16 +156,21 @@ export async function sendMedia(phone, file, caption = '') {
   if (!number || !file) return { ok: false, reason: 'invalid-input' }
 
   try {
+    const media = await fileToBase64(file)
+    const payload = {
+      phone: number,
+      media,
+      mediatype: mediaKind(file.type),
+      mimetype: file.type || 'application/octet-stream',
+      fileName: file.name || 'arquivo',
+      caption: String(caption || ''),
+    }
+
     if (bridgeBase()) {
-      const form = new FormData()
-      form.append('phone', number)
-      form.append('caption', String(caption || ''))
-      form.append('file', file)
-      const headers = { ...(c.bridgeToken ? { Authorization: `Bearer ${c.bridgeToken}` } : {}) }
       const response = await fetch(`${bridgeBase()}/send-media`, {
         method: 'POST',
-        headers,
-        body: form,
+        headers: bridgeHeaders(),
+        body: JSON.stringify(payload),
       })
       const json = await parseResponse(response)
       if (response.ok && json?.ok !== false) {
@@ -162,14 +183,17 @@ export async function sendMedia(phone, file, caption = '') {
       return { ok: false, reason: 'midia-nao-suportada-meta' }
     }
 
-    const form = new FormData()
-    form.append('number', number)
-    form.append('media', file)
-    if (caption) form.append('caption', caption)
     const response = await fetch(`${c.apiUrl.replace(/\/$/, '')}/message/sendMedia/${encodeURIComponent(c.instance)}`, {
       method: 'POST',
-      headers: { apikey: c.apiKey },
-      body: form,
+      headers: { 'Content-Type': 'application/json', apikey: c.apiKey },
+      body: JSON.stringify({
+        number,
+        media,
+        mediatype: mediaKind(file.type),
+        mimetype: file.type || 'application/octet-stream',
+        fileName: file.name || 'arquivo',
+        caption: String(caption || ''),
+      }),
     })
     const json = await parseResponse(response)
     return { ok: response.ok, provider: 'evolution', id: json?.key?.id }

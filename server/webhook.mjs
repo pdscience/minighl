@@ -695,58 +695,6 @@ async function evolutionQR() {
   throw lastError || new Error('Falha ao buscar QR Code')
 }
 
-async function readMultipart(req, res) {
-  const chunks = []
-  let total = 0
-  for await (const chunk of req) {
-    total += chunk.length
-    if (total > 15 * 1024 * 1024) {
-      json(res, 413, { ok: false, error: 'arquivo muito grande (máx 15MB)' })
-      return null
-    }
-    chunks.push(chunk)
-  }
-  const contentType = String(req.headers['content-type'] || '')
-  const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i)
-  if (!boundaryMatch) {
-    json(res, 400, { ok: false, error: 'multipart boundary ausente' })
-    return null
-  }
-  const boundary = boundaryMatch[1] || boundaryMatch[2]
-  const buffer = Buffer.concat(chunks)
-  const fields = {}
-  let file = null
-  const separator = Buffer.from(`--${boundary}`)
-  let start = buffer.indexOf(separator)
-  while (start !== -1) {
-    let next = buffer.indexOf(separator, start + separator.length)
-    if (next === -1) break
-    let part = buffer.subarray(start + separator.length, next)
-    if (part.subarray(0, 2).toString() === '\r\n') part = part.subarray(2)
-    if (part.subarray(-2).toString() === '\r\n') part = part.subarray(0, -2)
-    const headerEnd = part.indexOf('\r\n\r\n')
-    if (headerEnd === -1) { start = next; continue }
-    const headerText = part.subarray(0, headerEnd).toString()
-    const body = part.subarray(headerEnd + 4)
-    const nameMatch = headerText.match(/name="([^"]+)"/i)
-    const filenameMatch = headerText.match(/filename="([^"]+)"/i)
-    const contentTypeMatch = headerText.match(/Content-Type:\s*([^\r\n]+)/i)
-    if (nameMatch) {
-      if (filenameMatch) {
-        file = {
-          name: filenameMatch[1],
-          type: contentTypeMatch ? contentTypeMatch[1].trim() : 'application/octet-stream',
-          data: body,
-        }
-      } else {
-        fields[nameMatch[1]] = body.toString()
-      }
-    }
-    start = next
-  }
-  return { fields, file }
-}
-
 async function readBody(req, res) {
   let body = ''
   let tooLarge = false
@@ -852,20 +800,23 @@ export async function createBridgeHandler(req, res) {
     if (!evoReady()) return json(res, 400, { ok: false, error: 'Evolution não configurada' })
 
     try {
-      const { fields, file } = await readMultipart(req, res) || {}
-      if (!fields || !file) return json(res, 400, { ok: false, error: 'phone e arquivo são obrigatórios' })
-      const number = normalizePhone(fields.phone)
-      if (!number) return json(res, 400, { ok: false, error: 'phone inválido' })
-
-      const form = new FormData()
-      form.append('number', number)
-      form.append('mediaFile', new Blob([file.data], { type: file.type }), file.name)
-      if (fields.caption) form.append('caption', fields.caption)
+      const raw = await readBody(req, res)
+      if (raw === null) return
+      const body = JSON.parse(raw || '{}')
+      const number = normalizePhone(body.phone)
+      if (!number || !body.media) return json(res, 400, { ok: false, error: 'phone e media são obrigatórios' })
 
       const response = await fetch(`${EVO.url}/message/sendMedia/${encodeURIComponent(EVO.instance)}`, {
         method: 'POST',
-        headers: { apikey: EVO.key },
-        body: form,
+        headers: { 'Content-Type': 'application/json', apikey: EVO.key },
+        body: JSON.stringify({
+          number,
+          media: body.media,
+          mediatype: body.mediatype || 'document',
+          mimetype: body.mimetype || 'application/octet-stream',
+          fileName: body.fileName || 'arquivo',
+          caption: body.caption || '',
+        }),
       })
       const text = await response.text()
       let payload = {}
