@@ -326,6 +326,7 @@ async function addCardToFunnel(cardData) {
   firstStage.cards.push(newCard)
 
   toast(`Novo lead adicionado: ${newCard.name}`, 'ai')
+  await persistRemote()
 }
 
 function selectContact(id) {
