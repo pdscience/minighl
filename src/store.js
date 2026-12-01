@@ -197,12 +197,19 @@ async function signUp(email, password, fullName) {
 }
 
 async function signOut() {
-  if (!supabase) return
-  await supabase.auth.signOut()
+  if (supabase) {
+    await supabase.auth.signOut()
+  }
   state.auth.session = null
   state.auth.user = null
   state.auth.ready = false
   state.auth.orgRoles = {}
+  state.auth.role = 'atendente'
+  localStorage.removeItem('mini-ghl-state-v1')
+  localStorage.removeItem('mini-ghl-integrations-v1')
+  state.accounts = []
+  state.activeAccountId = null
+  state.inbox = { seen: [], lastTs: 0 }
   toast('Você saiu da conta')
 }
 
