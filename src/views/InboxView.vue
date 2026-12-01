@@ -8,11 +8,18 @@ import {
 import { useStore } from '../store'
 import { sendMedia } from '../lib/whatsapp'
 
-const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal, filledTemplate, toast, deleteContactData } = useStore()
+const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal, filledTemplate, toast, deleteContactData, addContactTag, removeContactTag } = useStore()
 
 const draft = ref('')
+const newTag = ref('')
 const mobilePane = ref('list')
 const chatScroll = ref(null)
+
+function addTag() {
+  if (!selectedContact.value || !newTag.value.trim()) return
+  addContactTag(selectedContact.value.id, newTag.value)
+  newTag.value = ''
+}
 const showTemplates = ref(false)
 const showQuickReplies = ref(false)
 const fileInput = ref(null)
@@ -130,6 +137,10 @@ watch(
               {{ f.label }} <span class="opacity-70">{{ counts[f.id] }}</span>
             </button>
           </div>
+          <div v-if="state.tagFilter" class="mt-2 flex items-center gap-2">
+            <span class="chip bg-brand-soft text-brand"><Tag :size="10" /> {{ state.tagFilter }}</span>
+            <button class="text-[10px] font-bold text-slate-400 hover:text-rose-600" @click="state.tagFilter = ''">Limpar filtro</button>
+          </div>
         </div>
         <div class="flex-1 overflow-y-auto">
           <button v-for="c in filteredContacts.filter((c) => !state.searchContacts || c.name.toLowerCase().includes(state.searchContacts.toLowerCase()))" :key="c.id"
@@ -146,10 +157,11 @@ watch(
                 <span v-if="c.unread" class="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">{{ c.unread }}</span>
               </div>
               <p class="mt-0.5 truncate text-[10px] text-slate-500">{{ c.messages[c.messages.length - 1]?.text }}</p>
-              <div class="mt-1.5 flex items-center gap-1.5">
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span class="chip" :class="c.status === 'ai' ? 'bg-brand-soft text-brand' : 'bg-orange-50 text-orange-600'">
                   <component :is="c.status === 'ai' ? Bot : UserRound" :size="9" /> {{ c.status === 'ai' ? 'IA' : 'Humano' }}
                 </span>
+                <span v-for="tag in (c.tags || [])" :key="tag" class="chip cursor-pointer bg-slate-100 text-slate-600" @click.stop="state.tagFilter = tag">{{ tag }}</span>
                 <span class="text-[9px] text-slate-400">{{ c.messages[c.messages.length - 1]?.time }}</span>
               </div>
             </div>
@@ -262,6 +274,21 @@ watch(
             ]" :key="f.label" class="rounded-xl border border-slate-200 bg-white p-3">
               <p class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400"><component :is="f.icon" :size="11" /> {{ f.label }}</p>
               <p class="mt-1 text-[12px] font-semibold text-slate-700">{{ f.value }}</p>
+            </div>
+          </div>
+
+          <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+            <p class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400"><Tag :size="11" /> Etiquetas</p>
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              <span v-for="tag in (selectedContact.tags || [])" :key="tag" class="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand">
+                {{ tag }}
+                <button class="text-brand/70 hover:text-rose-600" @click="removeContactTag(selectedContact.id, tag)">×</button>
+              </span>
+              <span v-if="!(selectedContact.tags || []).length" class="text-[10px] text-slate-400">Sem etiquetas</span>
+            </div>
+            <div class="mt-2 flex gap-1.5">
+              <input v-model="newTag" class="field !py-1.5 !text-[11px]" placeholder="Nova etiqueta" @keyup.enter="addTag" />
+              <button class="btn-ghost !py-1.5 !text-[11px]" @click="addTag">Add</button>
             </div>
           </div>
 

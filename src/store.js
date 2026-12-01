@@ -56,6 +56,7 @@ const state = reactive({
   toasts: [],
   selectedContactId: null,
   inboxFilter: 'all',
+  tagFilter: '',
   searchContacts: '',
   reactivationTab: 'reactivation',
   proposal: '',
@@ -105,9 +106,10 @@ const selectedContact = computed(() =>
   activeAccount.value?.contacts.find((c) => c.id === state.selectedContactId) || activeAccount.value?.contacts[0],
 )
 const filteredContacts = computed(() => {
-  const list = activeAccount.value?.contacts || []
-  if (state.inboxFilter === 'ai') return list.filter((c) => c.status === 'ai')
-  if (state.inboxFilter === 'human') return list.filter((c) => c.status === 'human')
+  let list = activeAccount.value?.contacts || []
+  if (state.inboxFilter === 'ai') list = list.filter((c) => c.status === 'ai')
+  else if (state.inboxFilter === 'human') list = list.filter((c) => c.status === 'human')
+  if (state.tagFilter) list = list.filter((c) => Array.isArray(c.tags) && c.tags.includes(state.tagFilter))
   return list
 })
 
@@ -1045,6 +1047,28 @@ export function useStore() {
       account.contacts = contacts
       if (added) persistRemote()
       return added
+    },
+
+    addContactTag(contactId, tag) {
+      const account = activeAccount.value
+      if (!account) return
+      const clean = String(tag || '').trim()
+      if (!clean) return
+      const contact = account.contacts.find((c) => c.id === contactId)
+      if (!contact) return
+      const tags = Array.isArray(contact.tags) ? contact.tags : []
+      if (tags.includes(clean)) return
+      contact.tags = [...tags, clean]
+      persistRemote()
+    },
+
+    removeContactTag(contactId, tag) {
+      const account = activeAccount.value
+      if (!account) return
+      const contact = account.contacts.find((c) => c.id === contactId)
+      if (!contact) return
+      contact.tags = (Array.isArray(contact.tags) ? contact.tags : []).filter((t) => t !== tag)
+      persistRemote()
     },
 
     async deleteContactData(contactId) {
