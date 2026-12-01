@@ -62,6 +62,7 @@ const state = reactive({
   templates: [],
   remoteMessages: [],
   auditLog: [],
+  payments: [],
   integrations: getIntegrationSnapshot(),
   whatsappStatus: { state: 'idle', label: 'Verificando conexão…', ok: false },
   bridgeHealth: null,
@@ -1049,6 +1050,23 @@ export function useStore() {
       })
     },
 
+    async sendCalendarLink(cardData = {}, phone = '') {
+      const number = String(phone || '').replace(/\D/g, '')
+      if (!number) {
+        toast('Este card não tem telefone cadastrado', 'warning')
+        return { ok: false }
+      }
+      if (!isWhatsAppConfigured()) {
+        toast('WhatsApp não configurado', 'warning')
+        return { ok: false }
+      }
+      const link = useStore().makeCalendarLink(cardData)
+      const text = `Olá, ${cardData.name || ''}! Confirme seu agendamento por aqui: ${link}`
+      const result = await sendText(number, text)
+      toast(result.ok ? 'Link de agendamento enviado' : 'Falha ao enviar link', result.ok ? 'success' : 'warning')
+      return result
+    },
+
     makeReviewLink() {
       const account = activeAccount.value
       return googleReviewUrl(account?.google?.url || '', account?.name || '')
@@ -1081,6 +1099,24 @@ export function useStore() {
       })
     },
 
+    async loadPayments() {
+      if (!supabase || !state.auth.session || !state.activeAccountId) {
+        state.payments = []
+        return
+      }
+      try {
+        const { data } = await supabase
+          .from('payment_requests')
+          .select('id, description, amount, pix_key, status, created_at')
+          .eq('organization_id', state.activeAccountId)
+          .order('created_at', { ascending: false })
+          .limit(50)
+        state.payments = data || []
+      } catch (error) {
+        console.error('Erro ao carregar cobranças:', error)
+      }
+    },
+
     async createPaymentRequest({ description = '', amount = 0, key = '', phone = '' } = {}) {
       if (!supabase || !state.auth.session) return
       const brCode = useStore().makePixCode({ key, amount, description })
@@ -1103,6 +1139,7 @@ export function useStore() {
         const text = `Olá! Segue o código Pix (copia e cola) para pagamento de ${description}: ${brCode}`
         await sendText(phone, text)
       }
+      await useStore().loadPayments()
       toast('Cobrança Pix criada com sucesso', 'success')
       return brCode
     },

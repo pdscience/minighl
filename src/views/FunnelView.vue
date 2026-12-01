@@ -1,14 +1,18 @@
 <script setup>
 import { ref } from 'vue'
-import { Columns3, ArrowRight, GripVertical, Phone, Clock3, Sparkles, Plus, MoveRight, CalendarDays } from 'lucide-vue-next'
+import { Columns3, ArrowRight, GripVertical, Phone, Clock3, Sparkles, Plus, MoveRight, CalendarDays, Send } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, moveCard, advanceCard, addCardToFunnel, makeCalendarLink, toast } = useStore()
+const { state, activeAccount, moveCard, advanceCard, addCardToFunnel, makeCalendarLink, sendCalendarLink, toast } = useStore()
 
 function scheduleCard(card) {
   const link = makeCalendarLink({ title: `Consulta - ${card.name}`, description: card.summary || card.service })
   window.open(link, '_blank', 'noopener')
   toast('Link do Google Agenda aberto', 'ai')
+}
+
+async function sendSchedule(card) {
+  await sendCalendarLink({ title: `Consulta - ${card.name}`, description: card.summary || card.service, name: card.name }, card.phone)
 }
 const dragging = ref(null)
 const overStage = ref(null)
@@ -97,10 +101,17 @@ const soft = [
               <div class="flex items-center gap-1">
                 <button
                   class="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-slate-500 transition hover:bg-slate-100"
-                  title="Agendar no Google Agenda"
+                  title="Abrir no Google Agenda"
                   @click="scheduleCard(card)"
                 >
                   <CalendarDays :size="12" />
+                </button>
+                <button
+                  class="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-slate-500 transition hover:bg-slate-100"
+                  title="Enviar link da agenda pelo WhatsApp"
+                  @click="sendSchedule(card)"
+                >
+                  <Send :size="12" />
                 </button>
                 <button
                   v-if="si < activeAccount.funnel.length - 1"

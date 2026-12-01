@@ -1,9 +1,22 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { Wallet, Mail, Copy, Send, Check } from 'lucide-vue-next'
+import { ref, computed, onMounted } from 'vue'
+import { Wallet, Mail, Copy, Send, Check, Clock3 } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, toast, createPaymentRequest, sendEmailCampaign, makePixCode } = useStore()
+const { state, activeAccount, toast, createPaymentRequest, sendEmailCampaign, makePixCode, loadPayments } = useStore()
+
+onMounted(() => {
+  loadPayments()
+})
+
+function formatDate(value) {
+  if (!value) return ''
+  return new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+function formatMoney(value) {
+  return `R$ ${Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+}
 
 const tab = ref('pix')
 const description = ref('')
@@ -135,6 +148,25 @@ async function sendEmail() {
           </div>
           <p class="mt-3 break-all rounded-xl bg-emerald-50 p-3 font-mono text-[10px] text-emerald-800">{{ lastCode }}</p>
         </div>
+      </section>
+
+      <section class="surface p-5 xl:col-span-2">
+        <div class="mb-4 flex items-center justify-between">
+          <h3 class="text-[13px] font-bold text-slate-800">Histórico de cobranças</h3>
+          <button class="btn-ghost !py-1.5 !text-[11px]" @click="loadPayments">Atualizar</button>
+        </div>
+        <div v-if="state.payments.length" class="divide-y divide-slate-100">
+          <div v-for="p in state.payments" :key="p.id" class="flex items-center gap-3 py-3">
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><Clock3 :size="14" /></span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-[12px] font-semibold text-slate-700">{{ p.description }}</p>
+              <p class="text-[10px] text-slate-400">{{ formatDate(p.created_at) }}</p>
+            </div>
+            <span class="text-[12px] font-bold text-slate-800">{{ formatMoney(p.amount) }}</span>
+            <span class="chip" :class="p.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">{{ p.status }}</span>
+          </div>
+        </div>
+        <p v-else class="py-6 text-center text-[11px] text-slate-400">Nenhuma cobrança registrada ainda.</p>
       </section>
     </div>
 
