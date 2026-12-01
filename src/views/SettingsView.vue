@@ -3,12 +3,51 @@ import { reactive, watch, computed, ref } from 'vue'
 import {
   Settings2, Sparkles, Stethoscope, HeartPulse, Scissors, Wrench,
   Save, Palette, Bot, AudioLines, BookOpen, Check, Eye, Zap, PlugZap,
-  Bell, Download,
+  Bell, Download, Upload, FileSpreadsheet,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 import IntegrationsPanel from '../components/IntegrationsPanel.vue'
+import { parseContactsCSV, contactsToCSV } from '../lib/csv'
 
-const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast } = useStore()
+const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast, importContacts } = useStore()
+
+const contactFile = ref(null)
+
+async function onImportContacts(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  try {
+    const text = await file.text()
+    const rows = parseContactsCSV(text)
+    if (!rows.length) {
+      toast('Nenhum contato válido encontrado no arquivo', 'warning')
+      return
+    }
+    const added = importContacts(rows)
+    toast(added ? `${added} contato(s) importado(s)` : 'Nenhum contato novo (já existiam)', added ? 'success' : 'warning')
+  } catch (error) {
+    toast(`Falha ao importar: ${error.message}`, 'warning')
+  } finally {
+    event.target.value = ''
+  }
+}
+
+function exportContacts() {
+  const contacts = activeAccount.value.contacts || []
+  if (!contacts.length) {
+    toast('Nenhum contato para exportar', 'warning')
+    return
+  }
+  const csv = '\uFEFF' + contactsToCSV(contacts)
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `contatos-${activeAccount.value.id}-${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+  toast('Contatos exportados em CSV', 'success')
+}
 
 function backupData() {
   const data = JSON.stringify(activeAccount.value, null, 2)
@@ -95,6 +134,23 @@ function apply(t) {
               Para excluir dados de um cliente específico (LGPD), abra a conversa dele em Conversas e use o botão de exclusão na ficha do lead.
             </p>
           </div>
+        </section>
+
+        <section class="surface p-5">
+          <h2 class="text-[14px] font-bold text-slate-900">Contatos (CSV)</h2>
+          <p class="mt-1 text-[11px] text-slate-400">Importe uma lista de clientes ou exporte os contatos atuais.</p>
+          <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+            <button class="btn-ghost flex-1 !py-3 !text-[12px]" @click="contactFile.click()">
+              <Upload :size="14" /> Importar CSV
+            </button>
+            <button class="btn-ghost flex-1 !py-3 !text-[12px]" @click="exportContacts">
+              <FileSpreadsheet :size="14" /> Exportar CSV
+            </button>
+            <input ref="contactFile" type="file" accept=".csv,.txt" class="hidden" @change="onImportContacts" />
+          </div>
+          <p class="mt-3 rounded-xl bg-slate-50 p-3 text-[10px] leading-relaxed text-slate-500">
+            Formato aceito: colunas <b>nome</b> e <b>telefone</b> (e opcionalmente <b>interesse</b>), separadas por <b>;</b> ou <b>,</b>. Contatos com telefone já existente são ignorados.
+          </p>
         </section>
       </div>
     </template>

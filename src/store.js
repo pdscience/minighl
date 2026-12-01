@@ -1011,6 +1011,34 @@ export function useStore() {
       }
     },
 
+    importContacts(rows = []) {
+      const account = activeAccount.value
+      if (!account) return 0
+      if (!can('manage_organizations')) {
+        toast('Apenas administradores podem importar contatos', 'warning')
+        return 0
+      }
+      const contacts = Array.isArray(account.contacts) ? account.contacts : []
+      const existingPhones = new Set(contacts.map((c) => normalizePhone(c.phone)).filter(Boolean))
+      let added = 0
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const name = String(row.name || '').trim()
+        if (!name) continue
+        const phone = normalizePhone(row.phone)
+        if (phone && existingPhones.has(phone)) continue
+        const contact = buildInboundContact({ name, phone: row.phone || '' }, account)
+        contact.status = 'ai'
+        contact.unread = 0
+        if (row.interest) contact.lead.interest = row.interest
+        contacts.unshift(contact)
+        if (phone) existingPhones.add(phone)
+        added++
+      }
+      account.contacts = contacts
+      if (added) persistRemote()
+      return added
+    },
+
     async deleteContactData(contactId) {
       if (!contactId) return
       if (!can('delete_contacts')) {
