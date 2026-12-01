@@ -23,16 +23,24 @@ function defaults() {
   }
 }
 
+export function mergeSavedConfig(base, saved = {}) {
+  const mergedWhatsapp = { ...base.whatsapp, ...(saved.whatsapp || {}) }
+  const mergedAi = { ...base.ai, ...(saved.ai || {}) }
+  if (!mergedWhatsapp.bridgeToken && base.whatsapp.bridgeToken) {
+    mergedWhatsapp.bridgeToken = base.whatsapp.bridgeToken
+  }
+  if (!mergedAi.apiKey && base.ai.apiKey) {
+    mergedAi.apiKey = base.ai.apiKey
+  }
+  return { whatsapp: mergedWhatsapp, ai: mergedAi }
+}
+
 function read() {
   const base = defaults()
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return base
-    const saved = JSON.parse(raw) || {}
-    return {
-      whatsapp: { ...base.whatsapp, ...(saved.whatsapp || {}) },
-      ai: { ...base.ai, ...(saved.ai || {}) },
-    }
+    return mergeSavedConfig(base, JSON.parse(raw) || {})
   } catch {
     return base
   }
