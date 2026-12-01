@@ -116,9 +116,29 @@ function can(action) {
   return checkPermission(state.auth.role, action)
 }
 
-const activeAccount = computed(() =>
-  state.accounts.find((a) => a.id === state.activeAccountId) || state.accounts[0],
-)
+const EMPTY_ACCOUNT = {
+  id: '',
+  name: '',
+  niche: '',
+  brand: '#0D9488',
+  short: 'MG',
+  aiEnabled: true,
+  contacts: [],
+  funnel: [],
+  data: { settings: {} },
+  google: {},
+  reactivation: {},
+  opportunities: [],
+  kpis: [],
+}
+
+const activeAccount = computed(() => {
+  const acc = state.accounts.find((a) => a.id === state.activeAccountId)
+  if (acc) return acc
+  const first = state.accounts[0]
+  if (first) return first
+  return { ...EMPTY_ACCOUNT }
+})
 const brand = computed(() => activeAccount.value?.settings?.brand || activeAccount.value?.brand || '#0D9488')
 const selectedContact = computed(() =>
   activeAccount.value?.contacts.find((c) => c.id === state.selectedContactId) || activeAccount.value?.contacts[0],
