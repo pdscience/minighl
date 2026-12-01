@@ -60,6 +60,7 @@ const state = reactive({
   proposal: '',
   templates: [],
   remoteMessages: [],
+  auditLog: [],
   integrations: getIntegrationSnapshot(),
   whatsappStatus: { state: 'idle', label: 'Verificando conexão…', ok: false },
   bridgeHealth: null,
@@ -946,6 +947,26 @@ export function useStore() {
         })
       } catch (error) {
         console.error('Erro ao carregar usuários:', error)
+      }
+    },
+
+    async loadAuditLog() {
+      if (!supabase || !state.auth.session) return
+      try {
+        const orgIds = state.accounts.map((a) => a.id)
+        if (!orgIds.length) {
+          state.auditLog = []
+          return
+        }
+        const { data } = await supabase
+          .from('audit_log')
+          .select('id, organization_id, user_id, action, payload, created_at')
+          .in('organization_id', orgIds)
+          .order('created_at', { ascending: false })
+          .limit(200)
+        state.auditLog = data || []
+      } catch (error) {
+        console.error('Erro ao carregar auditoria:', error)
       }
     },
 

@@ -1,7 +1,7 @@
 <script setup>
 import {
   LayoutDashboard, Columns3, MessagesSquare, RefreshCw, Settings2,
-  Sparkles, X, ChevronRight, Headphones, Users, BarChart3, Wallet,
+  Sparkles, X, ChevronRight, Headphones, Users, BarChart3, Wallet, ShieldCheck,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 
@@ -16,6 +16,7 @@ const menus = [
   { id: 'users', label: 'Usuários & Permissões', icon: Users, hint: 'Equipe' },
   { id: 'reports', label: 'Relatórios', icon: BarChart3, hint: 'Métricas' },
   { id: 'payments', label: 'Pagamentos & E-mail', icon: Wallet, hint: 'Receita' },
+  { id: 'admin', label: 'Administração', icon: ShieldCheck, hint: 'Global' },
 ]
 </script>
 
