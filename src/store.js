@@ -65,6 +65,7 @@ const state = reactive({
   remoteMessages: [],
   auditLog: [],
   payments: [],
+  scheduledMessages: [],
   integrations: getIntegrationSnapshot(),
   whatsappStatus: { state: 'idle', label: 'Verificando conexão…', ok: false },
   bridgeHealth: null,
@@ -199,6 +200,14 @@ async function loadRemote(session) {
         .eq('organization_id', state.activeAccountId)
         .order('shortcut')
       state.quickReplies = quickReplies || []
+
+      const { data: scheduled } = await supabase
+        .from('scheduled_messages')
+        .select('id, contact_id, body, send_at, status')
+        .eq('organization_id', state.activeAccountId)
+        .eq('status', 'pending')
+        .order('send_at')
+      state.scheduledMessages = scheduled || []
 
       const { data: remoteMessages } = await supabase
         .from('messages')
@@ -835,6 +844,39 @@ function stopInboxPolling() {
   pollTimer = null
 }
 
+let scheduledTimer = null
+
+async function processScheduledMessages() {
+  if (!supabase || !state.auth.session) return
+  try {
+    const nowIso = new Date().toISOString()
+    const { data } = await supabase
+      .from('scheduled_messages')
+      .select('id, organization_id, contact_id, body')
+      .eq('status', 'pending')
+      .lte('send_at', nowIso)
+      .limit(20)
+    if (!data || !data.length) return
+    for (const item of data) {
+      const account = state.accounts.find((a) => a.id === item.organization_id)
+      const contact = account?.contacts.find((c) => c.id === item.contact_id)
+      if (contact && isWhatsAppConfigured()) {
+        await sendText(contact.phone, item.body)
+      }
+      await supabase.from('scheduled_messages').update({ status: 'sent' }).eq('id', item.id)
+    }
+    useStore().loadScheduledMessages()
+  } catch (error) {
+    console.error('Erro ao processar mensagens agendadas:', error)
+  }
+}
+
+function startScheduledPolling() {
+  if (scheduledTimer) return
+  scheduledTimer = setInterval(processScheduledMessages, 30000)
+  processScheduledMessages()
+}
+
 onIntegrationsChange(() => {
   syncIntegrations()
   if (state.integrations.whatsapp.bridgeUrl) startInboxPolling()
@@ -846,6 +888,7 @@ onIntegrationsChange(() => {
 if (state.integrations.whatsapp.bridgeUrl) startInboxPolling()
 refreshWhatsAppStatus()
 refreshAutoReply()
+startScheduledPolling()
 
 export function useStore() {
   return {
@@ -1175,6 +1218,58 @@ export function useStore() {
       } catch (error) {
         console.error('Erro ao carregar cobranças:', error)
       }
+    },
+
+    async loadScheduledMessages() {
+      if (!supabase || !state.auth.session || !state.activeAccountId) {
+        state.scheduledMessages = []
+        return
+      }
+      try {
+        const { data } = await supabase
+          .from('scheduled_messages')
+          .select('id, contact_id, body, send_at, status')
+          .eq('organization_id', state.activeAccountId)
+          .eq('status', 'pending')
+          .order('send_at')
+          .limit(50)
+        state.scheduledMessages = data || []
+      } catch (error) {
+        console.error('Erro ao carregar agendamentos:', error)
+      }
+    },
+
+    async scheduleMessage({ contactId, body, sendAt } = {}) {
+      if (!supabase || !state.auth.session || !state.activeAccountId) return
+      const text = String(body || '').trim()
+      const when = sendAt ? new Date(sendAt) : null
+      if (!contactId || !text || !when || Number.isNaN(when.getTime())) {
+        toast('Preencha a mensagem e um horário válido', 'warning')
+        return
+      }
+      const { error } = await supabase.from('scheduled_messages').insert({
+        organization_id: state.activeAccountId,
+        contact_id: contactId,
+        body: text,
+        send_at: when.toISOString(),
+      })
+      if (error) {
+        toast(`Erro ao agendar: ${error.message}`, 'warning')
+        return
+      }
+      await useStore().loadScheduledMessages()
+      toast('Mensagem agendada com sucesso', 'success')
+    },
+
+    async cancelScheduledMessage(id) {
+      if (!supabase || !state.auth.session || !id) return
+      const { error } = await supabase.from('scheduled_messages').update({ status: 'canceled' }).eq('id', id)
+      if (error) {
+        toast('Erro ao cancelar agendamento', 'warning')
+        return
+      }
+      await useStore().loadScheduledMessages()
+      toast('Agendamento cancelado')
     },
 
     async createPaymentRequest({ description = '', amount = 0, key = '', phone = '' } = {}) {

@@ -8,12 +8,25 @@ import {
 import { useStore } from '../store'
 import { sendMedia } from '../lib/whatsapp'
 
-const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal, filledTemplate, toast, deleteContactData, addContactTag, removeContactTag } = useStore()
+const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal, filledTemplate, toast, deleteContactData, addContactTag, removeContactTag, scheduleMessage, cancelScheduledMessage } = useStore()
 
 const draft = ref('')
 const newTag = ref('')
+const schedText = ref('')
+const schedAt = ref('')
 const mobilePane = ref('list')
 const chatScroll = ref(null)
+
+const contactScheduled = computed(() =>
+  (state.scheduledMessages || []).filter((m) => m.contact_id === selectedContact.value?.id),
+)
+
+async function scheduleSelected() {
+  if (!selectedContact.value) return
+  await scheduleMessage({ contactId: selectedContact.value.id, body: schedText.value, sendAt: schedAt.value })
+  schedText.value = ''
+  schedAt.value = ''
+}
 
 function addTag() {
   if (!selectedContact.value || !newTag.value.trim()) return
@@ -289,6 +302,21 @@ watch(
             <div class="mt-2 flex gap-1.5">
               <input v-model="newTag" class="field !py-1.5 !text-[11px]" placeholder="Nova etiqueta" @keyup.enter="addTag" />
               <button class="btn-ghost !py-1.5 !text-[11px]" @click="addTag">Add</button>
+            </div>
+          </div>
+
+          <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+            <p class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400"><Clock3 :size="11" /> Agendar mensagem</p>
+            <div class="mt-2 space-y-1.5">
+              <textarea v-model="schedText" rows="2" class="field resize-none !text-[11px]" placeholder="Mensagem a enviar no futuro"></textarea>
+              <input v-model="schedAt" type="datetime-local" class="field !py-1.5 !text-[11px]" />
+              <button class="btn-brand w-full !py-2 !text-[11px]" @click="scheduleSelected">Agendar</button>
+            </div>
+            <div v-if="contactScheduled.length" class="mt-2 space-y-1">
+              <div v-for="m in contactScheduled" :key="m.id" class="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2 py-1">
+                <span class="min-w-0 flex-1 truncate text-[10px] text-slate-500">{{ new Date(m.send_at).toLocaleString('pt-BR') }} · {{ m.body }}</span>
+                <button class="text-[10px] font-bold text-rose-500" @click="cancelScheduledMessage(m.id)">×</button>
+              </div>
             </div>
           </div>
 
