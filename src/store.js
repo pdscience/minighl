@@ -302,6 +302,27 @@ function advanceCard(stageIndex, cardId) {
   if (stageIndex < funnel.length - 1) moveCard(cardId, stageIndex, stageIndex + 1)
 }
 
+async function addCardToFunnel(cardData) {
+  const account = activeAccount.value
+  if (!account || !account.funnel || account.funnel.length === 0) return
+
+  const firstStage = account.funnel[0]
+  if (!firstStage || !firstStage.cards) return
+
+  const newCard = {
+    id: `card-${Date.now()}`,
+    name: cardData.name || 'Novo Lead',
+    phone: cardData.phone || '',
+    service: cardData.service || 'Consulta',
+    summary: cardData.summary || 'Lead adicionado pelo funil',
+    time: 'agora',
+  }
+
+  firstStage.cards.push(newCard)
+
+  toast(`Novo lead adicionado: ${newCard.name}`, 'ai')
+}
+
 function selectContact(id) {
   state.selectedContactId = id
   state.proposal = ''
@@ -714,6 +735,7 @@ export function useStore() {
     toggleAI,
     moveCard,
     advanceCard,
+    addCardToFunnel,
     selectContact,
     sendMessage,
     takeOver,

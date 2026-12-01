@@ -3,9 +3,11 @@ import { ref } from 'vue'
 import { Columns3, ArrowRight, GripVertical, Phone, Clock3, Sparkles, Plus, MoveRight } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, moveCard, advanceCard } = useStore()
+const { state, activeAccount, moveCard, advanceCard, addCardToFunnel } = useStore()
 const dragging = ref(null)
 const overStage = ref(null)
+const showAddCardForm = ref(false)
+const newCardData = ref({ name: '', phone: '', service: '' })
 
 function onDragStart(card, stage) {
   dragging.value = { id: card.id, stage }
@@ -97,9 +99,33 @@ const soft = [
             </div>
           </article>
 
-          <button class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2.5 text-[11px] font-semibold text-slate-400 transition hover:border-[var(--brand)] hover:text-brand" @click="state.toasts.push({ id: Date.now(), text: 'Novo lead capturado pela IA e adicionado ao funil', type: 'ai' })">
-            <Plus :size="13" /> Novo lead
-          </button>
+          <div class="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2.5 text-[11px] font-semibold text-slate-400 transition hover:border-[var(--brand)] hover:text-brand">
+            <button class="flex-1 items-center justify-center gap-1.5" @click="showAddCardForm = true">
+              <Plus :size="13" /> Novo lead
+            </button>
+          </div>
+
+          <div v-if="showAddCardForm" class="flex w-full items-center justify-center gap-1.5">
+            <div class="flex w-full max-w-md flex-col gap-2">
+              <input v-model="newCardData.name" type="text" placeholder="Nome do lead" class="field w-full py-2 text-[12px] rounded-xl border border-slate-200" />
+              <input v-model="newCardData.phone" type="text" placeholder="Telefone" class="field w-full py-2 text-[12px] rounded-xl border border-slate-200" />
+              <input v-model="newCardData.service" type="text" placeholder="Serviço" class="field w-full py-2 text-[12px] rounded-xl border border-slate-200" />
+              <div class="flex gap-2">
+                <button class="flex-1 py-2 rounded-xl border border-slate-300 text-[11px] font-semibold text-slate-600 hover:bg-slate-50" @click="showAddCardForm = false">
+                  Cancelar
+                </button>
+                <button class="flex-1 py-2 rounded-xl bg-brand text-white text-[11px] font-semibold hover:bg-brand-800" @click="
+                  addCardToFunnel({ name: newCardData.name, phone: newCardData.phone, service: newCardData.service }),
+                  newCardData.name = '',
+                  newCardData.phone = '',
+                  newCardData.service = '',
+                  showAddCardForm = false
+                ">
+                  Adicionar
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </div>
