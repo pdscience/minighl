@@ -327,6 +327,22 @@ async function addCardToFunnel(cardData) {
 
   toast(`Novo lead adicionado: ${newCard.name}`, 'ai')
   await persistRemote()
+
+  // Garante persistência imediata no Supabase
+  if (supabase && state.auth.session) {
+    const result = await supabase.from('organizations').upsert({
+      id: account.id,
+      name: account.name,
+      slug: account.id,
+      niche: account.niche,
+      brand_color: account.brand,
+      data: account,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'id' })
+    if (result.error) {
+      toast(`Falha ao salvar lead no Supabase: ${result.error.message}`, 'warning')
+    }
+  }
 }
 
 function selectContact(id) {
