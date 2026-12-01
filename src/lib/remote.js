@@ -39,6 +39,16 @@ export async function insertCampaignRun(client, payload) {
   return { ok: !error, error: error ? error.message : null }
 }
 
+export async function insertMessage(client, payload) {
+  const { data, error } = await client.from('messages').insert(payload)
+  return { ok: !error, error: error ? error.message : null }
+}
+
+export async function insertAuditLog(client, payload) {
+  const { data, error } = await client.from('audit_log').insert(payload)
+  return { ok: !error, error: error ? error.message : null }
+}
+
 export function buildOrganizationRows(accounts, orgRoles, now) {
   const roles = orgRoles || {}
   const list = Array.isArray(accounts) ? accounts : []

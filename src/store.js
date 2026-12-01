@@ -15,7 +15,9 @@ import {
 import { restoreInbound, nextInbound } from './lib/inbound.js'
 import {
   buildOrganizationRows,
+  insertAuditLog,
   insertCampaignRun,
+  insertMessage,
   mergeRemoteAccounts,
 } from './lib/remote.js'
 
@@ -265,7 +267,7 @@ function toggleAI() {
   toast(a.aiEnabled ? 'IA ativada — atendendo automaticamente' : 'IA pausada — conversas com atendente humano', a.aiEnabled ? 'success' : 'warning')
 }
 
-function moveCard(cardId, fromStage, toStage) {
+async function moveCard(cardId, fromStage, toStage) {
   const funnel = activeAccount.value.funnel
   const source = funnel[fromStage]
   const target = funnel[toStage]
@@ -276,14 +278,20 @@ function moveCard(cardId, fromStage, toStage) {
   target.cards.push(card)
   if (toStage === funnel.length - 1) {
     if (supabase && state.auth.session) {
-      supabase.from('audit_log').insert({
+      const result = await insertAuditLog(supabase, {
         organization_id: activeAccount.value.id,
         user_id: state.auth.user?.id,
         action: 'funnel.completed',
         payload: { card: card.name, stage: target.title },
       })
+      if (result.error) {
+        toast(`Falha ao gravar auditoria no Supabase: ${result.error}`, 'warning')
+      } else {
+        toast('Gatilho acionado: Pedido de avaliação Google agendado para daqui a 2h', 'trigger')
+      }
+    } else {
+      toast('Gatilho acionado (sem salvar no Supabase)', 'warning')
     }
-    toast('Gatilho acionado: Pedido de avaliação Google agendado para daqui a 2h', 'trigger')
   } else {
     toast(`${card.name} avançou para “${target.title}”`)
   }
@@ -309,12 +317,15 @@ async function sendMessage(text) {
   contact.messages.push({ from: 'human', text: clean, time })
 
   if (supabase && state.auth.session) {
-    supabase.from('messages').insert({
+    const result = await insertMessage(supabase, {
       organization_id: account.id,
       contact_id: contact.id,
       author_role: 'human',
       body: clean,
     })
+    if (result.error) {
+      toast(`Falha ao gravar mensagem no Supabase: ${result.error}`, 'warning')
+    }
   }
 
   if (isWhatsAppConfigured()) {
