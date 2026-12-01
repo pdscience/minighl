@@ -10,7 +10,7 @@ import {
   getRoleBadgeColor,
 } from '../lib/admin'
 
-const { state, loadAuditLog } = useStore()
+const { state, loadAuditLog, backendStatus, refreshWhatsAppStatus } = useStore()
 
 onMounted(() => {
   loadAuditLog()
@@ -113,6 +113,42 @@ const actionLabel = (action) => {
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="surface p-5">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-[14px] font-bold text-slate-900">Saúde do sistema</h2>
+        <button class="btn-ghost !py-1.5 !text-[11px]" @click="refreshWhatsAppStatus">Atualizar</button>
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="rounded-xl border p-4" :class="backendStatus.supabase ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200'">
+          <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Supabase</p>
+          <p class="mt-1 text-[12px] font-bold" :class="backendStatus.supabase ? 'text-emerald-700' : 'text-slate-500'">
+            {{ backendStatus.supabase ? 'Conectado' : 'Não configurado' }}
+          </p>
+        </div>
+        <div class="rounded-xl border p-4" :class="state.whatsappStatus.ok ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200'">
+          <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">WhatsApp</p>
+          <p class="mt-1 text-[12px] font-bold" :class="state.whatsappStatus.ok ? 'text-emerald-700' : 'text-slate-500'">
+            {{ state.whatsappStatus.label }}
+          </p>
+        </div>
+        <div class="rounded-xl border p-4" :class="backendStatus.ai ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200'">
+          <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">IA</p>
+          <p class="mt-1 text-[12px] font-bold" :class="backendStatus.ai ? 'text-emerald-700' : 'text-slate-500'">
+            {{ backendStatus.ai ? `${backendStatus.aiProvider}/${backendStatus.aiModel}` : 'Não configurada' }}
+          </p>
+        </div>
+        <div class="rounded-xl border p-4" :class="backendStatus.bridge ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200'">
+          <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Bridge</p>
+          <p class="mt-1 text-[12px] font-bold" :class="backendStatus.bridge ? 'text-emerald-700' : 'text-slate-500'">
+            {{ backendStatus.bridge ? 'Ativo' : 'Inativo' }}
+          </p>
+        </div>
+      </div>
+      <p class="mt-3 text-[10px] leading-relaxed text-slate-400">
+        As configurações globais (provedor de IA, Evolution API e bridge) são definidas no servidor (.env.server) e afetam todas as subcontas.
+      </p>
     </section>
 
     <section class="surface p-5">

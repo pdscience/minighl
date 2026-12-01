@@ -16,6 +16,7 @@ import { restoreInbound, nextInbound } from './lib/inbound.js'
 import { messagesByDay, messagesByRole, averageResponseMinutes, funnelConversion, revenueEstimate } from './lib/reports.js'
 import { googleCalendarUrl, googleReviewUrl, pixPayload, emailCampaignPayload } from './lib/integrations.js'
 import { shouldNotify, buildNotification } from './lib/notifications.js'
+import { checkPermission } from './lib/admin.js'
 import {
   buildMessagePayload,
   buildOrganizationRows,
@@ -88,6 +89,11 @@ const state = reactive({
     permission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   },
 })
+
+function can(action) {
+  if (!state.auth.session) return true
+  return checkPermission(state.auth.role, action)
+}
 
 const activeAccount = computed(() =>
   state.accounts.find((a) => a.id === state.activeAccountId) || state.accounts[0],
@@ -573,7 +579,7 @@ function applyTemplate(key) {
 }
 
 function saveSettings(draft) {
-  if (state.auth.session && state.auth.ready && state.auth.role !== 'admin') {
+  if (!can('manage_organizations')) {
     toast('Apenas administradores podem alterar configurações da empresa', 'warning')
     return
   }
@@ -657,6 +663,10 @@ async function saveAutoReply(patch = {}, { silent = false } = {}) {
 }
 
 function saveIntegrations(patch = {}) {
+  if (!can('manage_integrations')) {
+    toast('Apenas administradores podem alterar integrações', 'warning')
+    return
+  }
   updateIntegrations(patch)
   syncIntegrations()
   toast('Integrações salvas e aplicadas em tempo real', 'ai')
@@ -833,6 +843,7 @@ export function useStore() {
     brand,
     selectedContact,
     filteredContacts,
+    can,
     toast,
     setView,
     selectAccount,
@@ -867,6 +878,10 @@ export function useStore() {
 
     async addUserToOrganization(email, role = 'atendente') {
       if (!supabase || !state.auth.session) return
+      if (!can('manage_users')) {
+        toast('Apenas administradores podem adicionar usuários', 'warning')
+        return
+      }
       try {
         const { data: users, error: userError } = await supabase
           .from('auth.users')
@@ -904,6 +919,10 @@ export function useStore() {
 
     async removeUserFromOrganization(userId) {
       if (!supabase || !state.auth.session) return
+      if (!can('manage_users')) {
+        toast('Apenas administradores podem remover usuários', 'warning')
+        return
+      }
       try {
         if (userId === state.auth.user?.id) {
           toast('Não é possível remover a si mesmo', 'warning')
@@ -993,6 +1012,10 @@ export function useStore() {
 
     async deleteContactData(contactId) {
       if (!contactId) return
+      if (!can('delete_contacts')) {
+        toast('Apenas administradores podem excluir dados de clientes', 'warning')
+        return
+      }
       const account = activeAccount.value
       if (!account) return
       const { removeContactFromAccount } = await import('./lib/remote.js')
