@@ -14,9 +14,16 @@ const draft = ref('')
 const mobilePane = ref('list')
 const chatScroll = ref(null)
 const showTemplates = ref(false)
+const showQuickReplies = ref(false)
 const fileInput = ref(null)
 const sendingFile = ref(false)
 const deleteConfirm = ref(false)
+
+function applyQuickReply(reply) {
+  const name = selectedContact.value?.name || ''
+  draft.value = filledTemplate(reply.text, { nome: name.split(' ')[0] || name })
+  showQuickReplies.value = false
+}
 
 function confirmDeleteContact() {
   deleteConfirm.value = true
@@ -204,9 +211,23 @@ watch(
             <p v-if="showTemplates && !state.templates.length" class="mb-2 rounded-xl bg-amber-50 p-2 text-[10px] text-amber-700">
               Nenhum modelo cadastrado ainda.
             </p>
+            <div v-if="showQuickReplies && state.quickReplies.length" class="mb-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
+              <button v-for="q in state.quickReplies" :key="q.id" type="button"
+                class="block w-full rounded-lg px-2.5 py-2 text-left transition hover:bg-white"
+                @click="applyQuickReply(q)">
+                <p class="text-[11px] font-bold text-slate-700">{{ q.shortcut }}</p>
+                <p class="truncate text-[10px] text-slate-400">{{ q.text }}</p>
+              </button>
+            </div>
+            <p v-if="showQuickReplies && !state.quickReplies.length" class="mb-2 rounded-xl bg-amber-50 p-2 text-[10px] text-amber-700">
+              Nenhuma resposta rápida cadastrada. Adicione em Ajustes → Sistema.
+            </p>
             <div class="flex items-center gap-2">
               <button type="button" class="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50" title="Modelos de mensagem" @click="showTemplates = !showTemplates">
                 <FileText :size="16" />
+              </button>
+              <button type="button" class="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50" title="Respostas rápidas" @click="showQuickReplies = !showQuickReplies">
+                <Zap :size="16" />
               </button>
               <button type="button" class="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50" title="Anexar imagem, áudio ou documento" @click="fileInput.click()">
                 <Paperclip :size="16" />

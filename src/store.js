@@ -60,6 +60,7 @@ const state = reactive({
   reactivationTab: 'reactivation',
   proposal: '',
   templates: [],
+  quickReplies: [],
   remoteMessages: [],
   auditLog: [],
   payments: [],
@@ -189,6 +190,13 @@ async function loadRemote(session) {
         .eq('organization_id', state.activeAccountId)
         .order('name')
       state.templates = templates || []
+
+      const { data: quickReplies } = await supabase
+        .from('quick_replies')
+        .select('id, shortcut, text')
+        .eq('organization_id', state.activeAccountId)
+        .order('shortcut')
+      state.quickReplies = quickReplies || []
 
       const { data: remoteMessages } = await supabase
         .from('messages')
@@ -1241,6 +1249,46 @@ export function useStore() {
 
     filledTemplate(template, variables) {
       return fillTemplate(template, variables)
+    },
+
+    async loadQuickReplies() {
+      if (!supabase || !state.auth.session || !state.activeAccountId) return
+      const { data } = await supabase
+        .from('quick_replies')
+        .select('id, shortcut, text')
+        .eq('organization_id', state.activeAccountId)
+        .order('shortcut')
+      state.quickReplies = data || []
+    },
+
+    async addQuickReply(shortcut, text) {
+      if (!supabase || !state.auth.session || !state.activeAccountId) return
+      if (!shortcut?.trim() || !text?.trim()) {
+        toast('Informe atalho e texto da resposta rápida', 'warning')
+        return
+      }
+      const { error } = await supabase.from('quick_replies').insert({
+        organization_id: state.activeAccountId,
+        shortcut: shortcut.trim(),
+        text: text.trim(),
+      })
+      if (error) {
+        toast(`Erro ao salvar resposta rápida: ${error.message}`, 'warning')
+        return
+      }
+      await useStore().loadQuickReplies()
+      toast('Resposta rápida salva', 'success')
+    },
+
+    async removeQuickReply(id) {
+      if (!supabase || !state.auth.session || !id) return
+      const { error } = await supabase.from('quick_replies').delete().eq('id', id)
+      if (error) {
+        toast('Erro ao remover resposta rápida', 'warning')
+        return
+      }
+      await useStore().loadQuickReplies()
+      toast('Resposta rápida removida')
     },
 
     enterDemo: () => { state.auth.demo = true },

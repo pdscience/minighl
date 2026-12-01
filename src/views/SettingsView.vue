@@ -3,15 +3,23 @@ import { reactive, watch, computed, ref } from 'vue'
 import {
   Settings2, Sparkles, Stethoscope, HeartPulse, Scissors, Wrench,
   Save, Palette, Bot, AudioLines, BookOpen, Check, Eye, Zap, PlugZap,
-  Bell, Download, Upload, FileSpreadsheet,
+  Bell, Download, Upload, FileSpreadsheet, Trash2,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 import IntegrationsPanel from '../components/IntegrationsPanel.vue'
 import { parseContactsCSV, contactsToCSV } from '../lib/csv'
 
-const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast, importContacts } = useStore()
+const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast, importContacts, addQuickReply, removeQuickReply } = useStore()
 
 const contactFile = ref(null)
+const qrShortcut = ref('')
+const qrText = ref('')
+
+async function saveQuickReply() {
+  await addQuickReply(qrShortcut.value, qrText.value)
+  qrShortcut.value = ''
+  qrText.value = ''
+}
 
 async function onImportContacts(event) {
   const file = event.target.files?.[0]
@@ -151,6 +159,27 @@ function apply(t) {
           <p class="mt-3 rounded-xl bg-slate-50 p-3 text-[10px] leading-relaxed text-slate-500">
             Formato aceito: colunas <b>nome</b> e <b>telefone</b> (e opcionalmente <b>interesse</b>), separadas por <b>;</b> ou <b>,</b>. Contatos com telefone já existente são ignorados.
           </p>
+        </section>
+
+        <section class="surface p-5">
+          <h2 class="text-[14px] font-bold text-slate-900">Respostas rápidas</h2>
+          <p class="mt-1 text-[11px] text-slate-400">Frases prontas para inserir no chat com um clique. Use <b>{nome}</b> para o nome do contato.</p>
+          <div class="mt-4 space-y-2">
+            <input v-model="qrShortcut" class="field !text-[12px]" placeholder="Atalho (ex.: Horários)" />
+            <textarea v-model="qrText" rows="3" class="field resize-none !text-[12px]" placeholder="Texto da resposta"></textarea>
+            <button class="btn-brand w-full !py-2.5 !text-[12px]" @click="saveQuickReply">Adicionar resposta rápida</button>
+          </div>
+          <div v-if="state.quickReplies.length" class="mt-4 space-y-2">
+            <div v-for="q in state.quickReplies" :key="q.id" class="flex items-start gap-2 rounded-xl border border-slate-100 p-2.5">
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-bold text-slate-700">{{ q.shortcut }}</p>
+                <p class="truncate text-[10px] text-slate-400">{{ q.text }}</p>
+              </div>
+              <button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" @click="removeQuickReply(q.id)">
+                <Trash2 :size="13" />
+              </button>
+            </div>
+          </div>
         </section>
       </div>
     </template>
