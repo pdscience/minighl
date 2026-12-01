@@ -68,6 +68,7 @@ const state = reactive({
     user: null,
     role: 'atendente',
     orgRoles: {},
+    orgUsers: {},
     loading: isSupabaseConfigured,
     error: null,
     ready: false,
@@ -137,6 +138,29 @@ async function loadRemote(session) {
     state.auth.role = state.auth.orgRoles[state.activeAccountId] || 'atendente'
     state.selectedContactId = state.accounts.find((a) => a.id === state.activeAccountId)?.contacts?.[0]?.id || null
 
+    // Carregar usuários de cada organização
+    const orgIds = state.accounts.map((a) => a.id)
+    if (orgIds.length > 0) {
+      const { data: orgUsers } = await supabase
+        .from('user_organization_access')
+        .select('organization_id, user_id, role')
+        .in('organization_id', orgIds)
+      
+      const orgUsersMap = {}
+      if (orgUsers) {
+        for (const row of orgUsers) {
+          if (!orgUsersMap[row.organization_id]) {
+            orgUsersMap[row.organization_id] = []
+          }
+          orgUsersMap[row.organization_id].push({
+            userId: row.user_id,
+            role: row.role,
+          })
+        }
+      }
+      state.auth.orgUsers = orgUsersMap
+    }
+
     const seedRows = buildOrganizationRows(
       state.accounts.filter((a) => merged.emptyIds.includes(a.id)),
       state.auth.orgRoles,
@@ -204,6 +228,7 @@ async function signOut() {
   state.auth.user = null
   state.auth.ready = false
   state.auth.orgRoles = {}
+  state.auth.orgUsers = {}
   state.auth.role = 'atendente'
   localStorage.removeItem('mini-ghl-state-v1')
   localStorage.removeItem('mini-ghl-integrations-v1')
