@@ -11,6 +11,25 @@ const TOKEN = process.env.BRIDGE_TOKEN || ''
 const MAX_MESSAGES = 2000
 const MAX_BODY_BYTES = 1_000_000
 
+// Rate limiting: max 10 mensagens por minuto por IP/telefone
+const RATE_LIMIT_WINDOW = 60 * 1000 // 1 minuto
+const RATE_LIMIT_MAX = 10
+const rateLimitMap = new Map() // chave: "ip:phone" -> { count, resetAt }
+
+function rateLimitCheck(identifier) {
+  const now = Date.now()
+  const entry = rateLimitMap.get(identifier)
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(identifier, { count: 1, resetAt: now + RATE_LIMIT_WINDOW })
+    return { allowed: true, remaining: RATE_LIMIT_MAX - 1 }
+  }
+  if (entry.count >= RATE_LIMIT_MAX) {
+    return { allowed: false, remaining: 0, retryAfter: Math.ceil((entry.resetAt - now) / 1000) }
+  }
+  entry.count++
+  return { allowed: true, remaining: RATE_LIMIT_MAX - entry.count }
+}
+
 const EVO = {
   url: String(process.env.EVOLUTION_URL || process.env.VITE_WHATSAPP_API_URL || '').replace(/\/$/, ''),
   key: process.env.EVOLUTION_API_KEY || process.env.VITE_WHATSAPP_API_KEY || '',
@@ -745,6 +764,18 @@ export async function createBridgeHandler(req, res) {
 
   if (url.pathname === '/send' && req.method === 'POST') {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
+
+    // Rate limiting: max 10 mensagens por minuto por IP
+    const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
+    const rateLimit = rateLimitCheck(clientIp)
+    if (!rateLimit.allowed) {
+      return json(res, 429, {
+        ok: false,
+        error: 'Limite de mensagens excedido. Tente novamente em breve.',
+        retryAfter: rateLimit.retryAfter,
+      })
+    }
+
     try {
       const raw = await readBody(req, res)
       if (raw === null) return
@@ -760,6 +791,18 @@ export async function createBridgeHandler(req, res) {
 
   if (url.pathname === '/ai/chat' && req.method === 'POST') {
     if (!authorized(req, url)) return json(res, 401, { error: 'token inválido' })
+
+    // Rate limiting: max 10 chamadas por minuto por IP
+    const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
+    const rateLimit = rateLimitCheck(clientIp)
+    if (!rateLimit.allowed) {
+      return json(res, 429, {
+        ok: false,
+        error: 'Limite de chamadas excedido. Tente novamente em breve.',
+        retryAfter: rateLimit.retryAfter,
+      })
+    }
+
     try {
       const raw = await readBody(req, res)
       if (raw === null) return
