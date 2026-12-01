@@ -235,3 +235,56 @@ body {
 .dark select {
   color-scheme: dark;
 }
+
+/* Fundos coloridos suaves (chips, cards de status, avisos) */
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/50 { background-color: rgba(16, 185, 129, .14); }
+.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, .22); }
+.dark .bg-amber-50,
+.dark .bg-amber-50\/50 { background-color: rgba(245, 158, 11, .14); }
+.dark .bg-amber-100 { background-color: rgba(245, 158, 11, .22); }
+.dark .bg-rose-50,
+.dark .bg-rose-50\/50 { background-color: rgba(244, 63, 94, .14); }
+.dark .bg-rose-100 { background-color: rgba(244, 63, 94, .22); }
+.dark .bg-indigo-50,
+.dark .bg-indigo-50\/50 { background-color: rgba(99, 102, 241, .16); }
+.dark .bg-indigo-100 { background-color: rgba(99, 102, 241, .24); }
+.dark .bg-sky-50,
+.dark .bg-sky-50\/50 { background-color: rgba(14, 165, 233, .14); }
+.dark .bg-sky-100 { background-color: rgba(14, 165, 233, .22); }
+.dark .bg-blue-50,
+.dark .bg-blue-50\/50 { background-color: rgba(59, 130, 246, .14); }
+.dark .bg-violet-50,
+.dark .bg-violet-50\/50 { background-color: rgba(139, 92, 246, .16); }
+.dark .bg-teal-50,
+.dark .bg-teal-50\/50 { background-color: rgba(13, 148, 136, .16); }
+.dark .bg-pink-50,
+.dark .bg-pink-50\/50 { background-color: rgba(219, 39, 119, .14); }
+
+/* Textos coloridos sobre os fundos acima */
+.dark .text-emerald-700,
+.dark .text-emerald-600 { color: #6ee7b7; }
+.dark .text-amber-700,
+.dark .text-amber-600 { color: #fcd34d; }
+.dark .text-rose-700,
+.dark .text-rose-600 { color: #fda4af; }
+.dark .text-indigo-700,
+.dark .text-indigo-600 { color: #a5b4fc; }
+.dark .text-sky-700,
+.dark .text-sky-600 { color: #7dd3fc; }
+.dark .text-blue-700,
+.dark .text-blue-600 { color: #93c5fd; }
+.dark .text-violet-700,
+.dark .text-violet-600 { color: #c4b5fd; }
+.dark .text-teal-700,
+.dark .text-teal-600 { color: #5eead4; }
+.dark .text-pink-700,
+.dark .text-pink-600 { color: #f9a8d4; }
+
+/* Bordas coloridas suaves */
+.dark .border-emerald-200 { border-color: rgba(16, 185, 129, .35); }
+.dark .border-amber-200 { border-color: rgba(245, 158, 11, .35); }
+.dark .border-rose-200 { border-color: rgba(244, 63, 94, .35); }
+.dark .border-indigo-200 { border-color: rgba(99, 102, 241, .35); }
+.dark .border-sky-200 { border-color: rgba(14, 165, 233, .35); }
+.dark .border-blue-200 { border-color: rgba(59, 130, 246, .35); }

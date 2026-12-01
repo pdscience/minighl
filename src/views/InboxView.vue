@@ -205,7 +205,7 @@ watch(
             </button>
           </div>
 
-          <div ref="chatScroll" class="flex-1 space-y-4 overflow-y-auto bg-[#f8fafc] p-4" style="max-height: 420px">
+          <div ref="chatScroll" class="flex-1 space-y-4 overflow-y-auto bg-slate-50 p-4" style="max-height: 420px">
             <div class="mx-auto w-fit rounded-full bg-white px-3 py-1 text-[10px] font-semibold text-slate-400 shadow-sm">Hoje</div>
             <div v-for="(m, i) in selectedContact.messages" :key="i" class="flex flex-col" :class="m.from === 'contact' ? 'items-start' : 'items-end'">
               <div class="mb-1 flex items-center gap-1.5 text-[10px] font-bold" :class="m.from === 'contact' ? 'text-slate-400' : m.from === 'ai' ? 'text-brand' : m.from === 'human' ? 'text-indigo-600' : 'text-slate-400'">
