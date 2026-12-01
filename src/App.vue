@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { LayoutDashboard, Columns3, MessagesSquare, RefreshCw, Settings2 } from 'lucide-vue-next'
+import { LayoutDashboard, Columns3, MessagesSquare, RefreshCw, Settings2, Users } from 'lucide-vue-next'
 import { useStore } from './store'
 import { isSupabaseConfigured } from './lib/supabase'
 import Topbar from './components/Topbar.vue'
@@ -11,6 +11,7 @@ import FunnelView from './views/FunnelView.vue'
 import InboxView from './views/InboxView.vue'
 import ReactivationView from './views/ReactivationView.vue'
 import SettingsView from './views/SettingsView.vue'
+import UsersView from './views/UsersView.vue'
 import LoginView from './views/LoginView.vue'
 
 const { state, setView } = useStore()
@@ -22,6 +23,7 @@ const views = {
   inbox: InboxView,
   reactivation: ReactivationView,
   settings: SettingsView,
+  users: UsersView,
 }
 const currentView = computed(() => views[state.activeView] || DashboardView)
 
@@ -31,6 +33,7 @@ const nav = [
   { id: 'inbox', label: 'Conversas', icon: MessagesSquare },
   { id: 'reactivation', label: 'Receita', icon: RefreshCw },
   { id: 'settings', label: 'Ajustes', icon: Settings2 },
+  { id: 'users', label: 'Equipe', icon: Users },
 ]
 </script>
 

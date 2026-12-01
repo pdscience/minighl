@@ -814,6 +814,92 @@ export function useStore() {
     signIn,
     signUp,
     signOut,
+
+    async addUserToOrganization(email, role = 'atendente') {
+      if (!supabase || !state.auth.session) return
+      try {
+        const { data: users, error: userError } = await supabase
+          .from('auth.users')
+          .select('id, email')
+          .eq('email', email)
+          .limit(1)
+        if (userError || !users || users.length === 0) {
+          toast('Usuário não encontrado', 'warning')
+          return
+        }
+        const userId = users[0].id
+        const { data: existing } = await supabase
+          .from('user_organization_access')
+          .select('id')
+          .eq('organization_id', state.activeAccountId)
+          .eq('user_id', userId)
+          .limit(1)
+        if (existing && existing.length > 0) {
+          toast('Usuário já é membro desta organização', 'warning')
+          return
+        }
+        const { error: insertError } = await supabase
+          .from('user_organization_access')
+          .insert({ organization_id: state.activeAccountId, user_id: userId, role })
+        if (insertError) {
+          toast('Erro ao adicionar usuário', 'warning')
+          return
+        }
+        await loadOrganizationUsers()
+        toast('Usuário adicionado com sucesso', 'success')
+      } catch (error) {
+        toast(`Erro ao adicionar usuário: ${error.message}`, 'warning')
+      }
+    },
+
+    async removeUserFromOrganization(userId) {
+      if (!supabase || !state.auth.session) return
+      try {
+        if (userId === state.auth.user?.id) {
+          toast('Não é possível remover a si mesmo', 'warning')
+          return
+        }
+        const { error } = await supabase
+          .from('user_organization_access')
+          .delete()
+          .eq('organization_id', state.activeAccountId)
+          .eq('user_id', userId)
+        if (error) {
+          toast('Erro ao remover usuário', 'warning')
+          return
+        }
+        await loadOrganizationUsers()
+        toast('Usuário removido com sucesso', 'success')
+      } catch (error) {
+        toast(`Erro ao remover usuário: ${error.message}`, 'warning')
+      }
+    },
+
+    async loadOrganizationUsers() {
+      if (!supabase || !state.auth.session || !state.activeAccountId) return
+      try {
+        const { data: users } = await supabase
+          .from('user_organization_access')
+          .select('user_id, role, created_at')
+          .eq('organization_id', state.activeAccountId)
+        const userIds = (users || []).map((u) => u.user_id)
+        if (!userIds.length) {
+          state.auth.orgUsers = []
+          return
+        }
+        const { data: authUsers } = await supabase
+          .from('auth.users')
+          .select('id, email, created_at')
+          .in('id', userIds)
+        state.auth.orgUsers = (users || []).map((u) => {
+          const authUser = (authUsers || []).find((au) => au.id === u.user_id)
+          return { ...u, email: authUser?.email || '', createdAt: authUser?.created_at || u.created_at }
+        })
+      } catch (error) {
+        console.error('Erro ao carregar usuários:', error)
+      }
+    },
+
     enterDemo: () => { state.auth.demo = true },
     backendStatus: computed(() => ({
       supabase: isSupabaseConfigured,

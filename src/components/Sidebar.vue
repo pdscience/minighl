@@ -1,7 +1,7 @@
 <script setup>
 import {
   LayoutDashboard, Columns3, MessagesSquare, RefreshCw, Settings2,
-  Sparkles, X, ChevronRight, Headphones,
+  Sparkles, X, ChevronRight, Headphones, Users,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 
@@ -13,6 +13,7 @@ const menus = [
   { id: 'inbox', label: 'Conversas & IA', icon: MessagesSquare, hint: 'Inbox' },
   { id: 'reactivation', label: 'Reativação & Google', icon: RefreshCw, hint: 'Receita' },
   { id: 'settings', label: 'Configurações do Nicho', icon: Settings2, hint: 'Cérebro' },
+  { id: 'users', label: 'Usuários & Permissões', icon: Users, hint: 'Equipe' },
 ]
 </script>
 
