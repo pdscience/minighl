@@ -13,6 +13,7 @@ import {
   getAutoReplyStatus, configureAutoReply, pauseAutoReply,
 } from './lib/whatsapp.js'
 import { restoreInbound, nextInbound } from './lib/inbound.js'
+import { messagesByDay, messagesByRole, averageResponseMinutes, funnelConversion, revenueEstimate } from './lib/reports.js'
 import {
   buildOrganizationRows,
   fillTemplate,
@@ -55,6 +56,7 @@ const state = reactive({
   reactivationTab: 'reactivation',
   proposal: '',
   templates: [],
+  remoteMessages: [],
   integrations: getIntegrationSnapshot(),
   whatsappStatus: { state: 'idle', label: 'Verificando conexão…', ok: false },
   bridgeHealth: null,
@@ -172,6 +174,14 @@ async function loadRemote(session) {
         .eq('organization_id', state.activeAccountId)
         .order('name')
       state.templates = templates || []
+
+      const { data: remoteMessages } = await supabase
+        .from('messages')
+        .select('id, author_role, body, created_at, contact_id')
+        .eq('organization_id', state.activeAccountId)
+        .order('created_at', { ascending: true })
+        .limit(500)
+      state.remoteMessages = remoteMessages || []
     }
 
     const seedRows = buildOrganizationRows(
@@ -910,6 +920,23 @@ export function useStore() {
         })
       } catch (error) {
         console.error('Erro ao carregar usuários:', error)
+      }
+    },
+
+    reportMetrics() {
+      const messages = state.remoteMessages || []
+      const funnel = activeAccount.value?.funnel || []
+      const byDay = messagesByDay(messages)
+      const byRole = messagesByRole(messages)
+      const stages = funnelConversion(funnel)
+      return {
+        messagesByDay: byDay,
+        messagesByRole: byRole,
+        avgResponseMinutes: averageResponseMinutes(messages),
+        funnelStages: stages,
+        revenueEstimate: revenueEstimate(funnel),
+        totalCards: stages.reduce((n, s) => n + s.count, 0),
+        totalMessages: byRole.total,
       }
     },
 

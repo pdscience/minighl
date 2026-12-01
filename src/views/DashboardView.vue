@@ -6,9 +6,13 @@ import {
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, setView, selectContact } = useStore()
+const { state, activeAccount, setView, selectContact, reportMetrics } = useStore()
 
 const iconFor = { Bot, CalendarCheck, RefreshCw, Star }
+const metrics = computed(() => reportMetrics())
+
+const maxDay = computed(() => Math.max(1, ...metrics.value.messagesByDay.map((d) => d.total)))
+const maxStage = computed(() => Math.max(1, ...metrics.value.funnelStages.map((s) => s.count)))
 const today = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -51,6 +55,62 @@ function openConversation(id) {
         <p class="relative mt-2 text-[13px] font-semibold text-slate-700">{{ k.label }}</p>
         <p class="relative mt-1 text-[11px] font-medium text-slate-400">{{ k.sub }}</p>
       </div>
+    </div>
+
+    <!-- Métricas reais do Supabase -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="surface p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Mensagens no período</p>
+        <p class="mt-2 text-[28px] font-extrabold text-slate-900">{{ metrics.totalMessages }}</p>
+        <p class="text-[11px] text-slate-400">
+          {{ metrics.messagesByRole.ai }} IA · {{ metrics.messagesByRole.human }} humano · {{ metrics.messagesByRole.contact }} contato
+        </p>
+      </div>
+      <div class="surface p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Tempo médio de resposta</p>
+        <p class="mt-2 text-[28px] font-extrabold text-slate-900">{{ metrics.avgResponseMinutes }}<span class="text-sm text-slate-400"> min</span></p>
+        <p class="text-[11px] text-slate-400">Entre mensagem do cliente e resposta da IA</p>
+      </div>
+      <div class="surface p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Cards no funil</p>
+        <p class="mt-2 text-[28px] font-extrabold text-slate-900">{{ metrics.totalCards }}</p>
+        <p class="text-[11px] text-slate-400">Oportunidades ativas</p>
+      </div>
+      <div class="surface p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Receita estimada</p>
+        <p class="mt-2 text-[28px] font-extrabold text-slate-900">R$ {{ metrics.revenueEstimate.toLocaleString('pt-BR') }}</p>
+        <p class="text-[11px] text-slate-400">Soma dos valores dos cards</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      <section class="surface p-5">
+        <h3 class="mb-4 text-[13px] font-bold text-slate-800">Mensagens por dia</h3>
+        <div v-if="metrics.messagesByDay.length" class="space-y-2">
+          <div v-for="d in metrics.messagesByDay" :key="d.day" class="flex items-center gap-3">
+            <span class="w-20 shrink-0 text-[10px] text-slate-400">{{ d.day.slice(5) }}</span>
+            <div class="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
+              <div class="h-full rounded-full" :style="{ width: (d.total / maxDay * 100) + '%', background: 'var(--brand)' }"></div>
+            </div>
+            <span class="w-6 text-right text-[11px] font-bold text-slate-600">{{ d.total }}</span>
+          </div>
+        </div>
+        <p v-else class="py-6 text-center text-[11px] text-slate-400">Sem mensagens registradas ainda.</p>
+      </section>
+
+      <section class="surface p-5">
+        <h3 class="mb-4 text-[13px] font-bold text-slate-800">Funil de conversão</h3>
+        <div v-if="metrics.funnelStages.length" class="space-y-2">
+          <div v-for="s in metrics.funnelStages" :key="s.id" class="flex items-center gap-3">
+            <span class="w-28 shrink-0 truncate text-[10px] text-slate-400">{{ s.title }}</span>
+            <div class="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
+              <div class="h-full rounded-full" :style="{ width: (s.count / maxStage * 100) + '%', background: 'var(--brand)' }"></div>
+            </div>
+            <span class="w-12 text-right text-[11px] font-bold text-slate-600">{{ s.count }} · {{ s.rate }}%</span>
+          </div>
+        </div>
+        <p v-else class="py-6 text-center text-[11px] text-slate-400">Funil sem etapas cadastradas.</p>
+      </section>
     </div>
 
     <div class="grid grid-cols-1 gap-5 xl:grid-cols-5">
