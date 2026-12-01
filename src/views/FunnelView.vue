@@ -3,12 +3,31 @@ import { ref } from 'vue'
 import { Columns3, ArrowRight, GripVertical, Phone, Clock3, Sparkles, Plus, MoveRight, CalendarDays, Send } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, moveCard, advanceCard, addCardToFunnel, makeCalendarLink, sendCalendarLink, toast } = useStore()
+const { state, activeAccount, moveCard, advanceCard, addCardToFunnel, makeCalendarLink, sendCalendarLink, createCalendarEvent, toast } = useStore()
 
-function scheduleCard(card) {
-  const link = makeCalendarLink({ title: `Consulta - ${card.name}`, description: card.summary || card.service })
+function defaultStart() {
+  const date = new Date()
+  date.setDate(date.getDate() + 1)
+  date.setHours(9, 0, 0, 0)
+  return date.toISOString()
+}
+
+async function scheduleCard(card) {
+  const payload = {
+    title: `Consulta - ${card.name}`,
+    description: card.summary || card.service,
+    start: card.start || defaultStart(),
+  }
+  if (state.google.connected) {
+    const event = await createCalendarEvent(payload)
+    if (event?.htmlLink) {
+      window.open(event.htmlLink, '_blank', 'noopener')
+    }
+    return
+  }
+  const link = makeCalendarLink({ title: payload.title, description: payload.description })
   window.open(link, '_blank', 'noopener')
-  toast('Link do Google Agenda aberto', 'ai')
+  toast('Conecte o Google nas configurações para criar o evento direto na agenda', 'ai')
 }
 
 async function sendSchedule(card) {

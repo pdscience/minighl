@@ -1,15 +1,30 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import {
   RefreshCw, Star, Upload, FileSpreadsheet, Sparkles, Play, Send,
   MessageSquareHeart, CalendarCheck2, ShieldCheck, ExternalLink, Link2,
-  Check, Users, Loader2, ChevronRight, Building2,
+  Check, Users, Loader2, ChevronRight, Building2, PlugZap,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, loadSampleList, startReactivation, toast, makeReviewLink, sendReviewLink } = useStore()
+const {
+  state, activeAccount, loadSampleList, startReactivation, toast, makeReviewLink, sendReviewLink,
+  openGoogleAuth, refreshGoogleStatus, loadGoogleReviews,
+} = useStore()
 
 const reviewPhone = ref('')
+const reviewsBusy = ref(false)
+
+async function refreshReviews() {
+  reviewsBusy.value = true
+  try { await loadGoogleReviews() } finally { reviewsBusy.value = false }
+}
+
+onMounted(async () => {
+  if (!state.integrations.whatsapp.bridgeUrl) return
+  await refreshGoogleStatus()
+  if (activeAccount.value?.google?.locationName) await refreshReviews()
+})
 
 function openReviewLink() {
   window.open(makeReviewLink(), '_blank', 'noopener')
@@ -136,6 +151,19 @@ function saveGoogle() {
     </template>
 
     <template v-else>
+      <div class="surface flex flex-wrap items-center justify-between gap-3 p-4">
+        <div class="flex items-center gap-3">
+          <span class="grid h-9 w-9 place-items-center rounded-xl bg-sky-50 text-sky-600"><PlugZap :size="18" /></span>
+          <div>
+            <p class="text-[12px] font-bold text-slate-800">{{ state.google.connected ? 'Google conectado' : 'Google não conectado' }}</p>
+            <p class="text-[11px] text-slate-400">{{ state.google.email || 'Conecte para enviar o link real de avaliação e ler as avaliações' }}</p>
+          </div>
+        </div>
+        <button class="btn-brand !py-2 !text-[11px]" @click="openGoogleAuth">
+          <Link2 :size="14" /> {{ state.google.connected ? 'Reconectar' : 'Conectar Google' }}
+        </button>
+      </div>
+
       <div class="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <section class="surface p-5 xl:col-span-3">
           <div class="mb-5 flex items-center gap-2.5">
@@ -210,6 +238,29 @@ function saveGoogle() {
               </div>
             </div>
           </div>
+          <div class="surface p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[13px] font-bold text-slate-900">Avaliações reais</h3>
+              <button class="btn-ghost !py-1.5 !text-[11px]" :disabled="reviewsBusy || !activeAccount.google?.locationName" @click="refreshReviews">
+                <component :is="reviewsBusy ? Loader2 : RefreshCw" :size="13" :class="reviewsBusy && 'animate-spin'" />
+              </button>
+            </div>
+            <p v-if="!state.google.connected" class="mt-2 text-[11px] text-slate-400">Conecte o Google para carregar as avaliações.</p>
+            <p v-else-if="!activeAccount.google?.locationName" class="mt-2 text-[11px] text-slate-400">Selecione o local em Configurações → Google.</p>
+            <p v-else-if="!state.google.reviews.length" class="mt-2 text-[11px] text-slate-400">Nenhuma avaliação carregada.</p>
+            <div v-else class="mt-3 space-y-2">
+              <div v-for="review in state.google.reviews.slice(0, 5)" :key="review.id" class="rounded-lg border border-slate-100 bg-slate-50/60 p-3">
+                <div class="flex items-center justify-between">
+                  <p class="text-[11px] font-semibold text-slate-700">{{ review.author }}</p>
+                  <span class="flex items-center gap-0.5 text-amber-500">
+                    <Star v-for="n in 5" :key="n" :size="10" :fill="n <= review.rating ? 'currentColor' : 'none'" />
+                  </span>
+                </div>
+                <p v-if="review.comment" class="mt-1 line-clamp-2 text-[10px] leading-relaxed text-slate-500">{{ review.comment }}</p>
+              </div>
+            </div>
+          </div>
+
           <div class="surface flex items-center gap-3 p-5">
             <Building2 :size="20" class="text-brand" />
             <p class="flex-1 text-[11px] leading-relaxed text-slate-500">Status: <span class="font-bold text-emerald-600">{{ activeAccount.google.saved ? 'Configurado' : 'Alterações pendentes' }}</span> · {{ activeAccount.name }}</p>

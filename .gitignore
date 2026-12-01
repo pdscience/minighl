@@ -8,6 +8,7 @@ evolution/.env
 !evolution/.env.example
 server/.bridge-data.json
 server/.auto-reply-state.json
+server/.google-tokens.json
 evolution-qr.png
 *.log
 .DS_Store

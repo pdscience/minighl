@@ -2,6 +2,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { handleGoogleRequest, googleConfigured } from './google.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DATA_FILE = path.join(__dirname, '.bridge-data.json')
@@ -199,6 +200,12 @@ function json(res, status, body) {
   cors(res)
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
   res.end(JSON.stringify(body))
+}
+
+function redirect(res, location) {
+  cors(res)
+  res.writeHead(302, { Location: location })
+  res.end()
 }
 
 function authorized(req, url) {
@@ -718,6 +725,8 @@ export async function createBridgeHandler(req, res) {
 
   if (req.method === 'OPTIONS') return json(res, 204, {})
 
+  if (await handleGoogleRequest(req, res, url, { json, readBody, authorized, redirect })) return
+
   if (url.pathname === '/health') {
     return json(res, 200, {
       ok: true,
@@ -726,6 +735,7 @@ export async function createBridgeHandler(req, res) {
       auth: Boolean(TOKEN),
       evolution: { configured: evoReady(), instance: EVO.instance || null },
       ai: { configured: aiReady(), provider: AI.provider, model: aiModel(), fallbacks: aiCandidates().slice(1) },
+      google: { configured: googleConfigured() },
       autoReply: autoStatus(),
     })
   }

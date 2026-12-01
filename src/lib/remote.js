@@ -138,6 +138,9 @@ export function ensureAccountData(account) {
       delay: data.google?.delay || '2h',
       protection: data.google?.protection ?? true,
       saved: data.google?.saved ?? false,
+      locationName: data.google?.locationName || '',
+      locationTitle: data.google?.locationTitle || '',
+      placeId: data.google?.placeId || '',
     },
   }
 

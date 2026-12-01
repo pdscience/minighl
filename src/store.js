@@ -18,6 +18,11 @@ import { googleCalendarUrl, googleReviewUrl, pixPayload, emailCampaignPayload } 
 import { shouldNotify, buildNotification } from './lib/notifications.js'
 import { checkPermission } from './lib/admin.js'
 import { getInitialTheme, applyTheme } from './lib/theme.js'
+import { reviewWriteUrl, calendarEventFromCard, formatReview } from './lib/google.js'
+import {
+  googleAuthStartUrl, getGoogleStatus, disconnectGoogle, createCalendarEvent as createGoogleCalendarEvent,
+  listBusinessLocations, listBusinessReviews, replyBusinessReview,
+} from './lib/googleApi.js'
 import {
   buildMessagePayload,
   buildOrganizationRows,
@@ -68,6 +73,16 @@ const state = reactive({
   auditLog: [],
   payments: [],
   scheduledMessages: [],
+  google: {
+    connected: false,
+    email: '',
+    scope: '',
+    locations: [],
+    reviews: [],
+    reviewStats: { average: 0, count: 0 },
+    loading: false,
+    error: null,
+  },
   integrations: getIntegrationSnapshot(),
   whatsappStatus: { state: 'idle', label: 'Verificando conexão…', ok: false },
   bridgeHealth: null,
@@ -892,6 +907,17 @@ refreshWhatsAppStatus()
 refreshAutoReply()
 startScheduledPolling()
 
+if (state.integrations.whatsapp.bridgeUrl) {
+  getGoogleStatus(state.activeAccountId)
+    .then((result) => {
+      state.google.connected = Boolean(result.connected)
+      state.google.email = result.email || ''
+      state.google.scope = result.scope || ''
+      state.google.error = result.ok ? null : (result.error || null)
+    })
+    .catch(() => {})
+}
+
 export function useStore() {
   return {
     state,
@@ -1178,7 +1204,120 @@ export function useStore() {
 
     makeReviewLink() {
       const account = activeAccount.value
+      const placeId = account?.google?.placeId
+      if (placeId) return reviewWriteUrl(placeId)
       return googleReviewUrl(account?.google?.url || '', account?.name || '')
+    },
+
+    openGoogleAuth() {
+      const result = googleAuthStartUrl(state.activeAccountId)
+      if (!result.ok) {
+        toast(result.error || 'Bridge não configurado', 'warning')
+        return result
+      }
+      window.location.href = result.url
+      return result
+    },
+
+    async refreshGoogleStatus() {
+      state.google.loading = true
+      const result = await getGoogleStatus(state.activeAccountId)
+      state.google.connected = Boolean(result.connected)
+      state.google.email = result.email || ''
+      state.google.scope = result.scope || ''
+      state.google.error = result.ok ? null : (result.error || 'Falha ao consultar o Google')
+      state.google.loading = false
+      return result
+    },
+
+    async disconnectGoogle() {
+      const result = await disconnectGoogle(state.activeAccountId)
+      if (!result.ok) {
+        toast(result.error || 'Falha ao desconectar', 'warning')
+        return result
+      }
+      state.google = { ...state.google, connected: false, email: '', scope: '', locations: [], reviews: [], reviewStats: { average: 0, count: 0 } }
+      toast('Conta Google desconectada')
+      return result
+    },
+
+    async loadGoogleLocations() {
+      if (!state.google.connected) return { ok: false, locations: [] }
+      const result = await listBusinessLocations(state.activeAccountId)
+      if (result.ok) state.google.locations = result.locations
+      else toast(result.error || 'Não foi possível carregar os locais do Google', 'warning')
+      return result
+    },
+
+    selectGoogleLocation(location) {
+      if (!location) return
+      const account = activeAccount.value
+      if (!account) return
+      account.google = account.google || {}
+      account.google.locationName = location.reviewLocation || location.name || ''
+      account.google.locationTitle = location.title || ''
+      account.google.placeId = location.placeId || ''
+      toast(`Local selecionado: ${location.title || 'Google'}`, 'success')
+    },
+
+    async loadGoogleReviews() {
+      const account = activeAccount.value
+      const locationName = account?.google?.locationName
+      if (!state.google.connected || !locationName) {
+        state.google.reviews = []
+        state.google.reviewStats = { average: 0, count: 0 }
+        return { ok: false, reviews: [] }
+      }
+      const result = await listBusinessReviews(state.activeAccountId, locationName)
+      if (result.ok) {
+        state.google.reviews = result.reviews.map(formatReview)
+        state.google.reviewStats = {
+          average: Number(result.averageRating) || 0,
+          count: Number(result.totalReviewCount) || result.reviews.length,
+        }
+      } else {
+        toast(result.error || 'Não foi possível carregar as avaliações', 'warning')
+      }
+      return result
+    },
+
+    async replyGoogleReview(reviewId, comment) {
+      const account = activeAccount.value
+      const locationName = account?.google?.locationName
+      if (!reviewId || !comment?.trim() || !locationName) {
+        toast('Informe a resposta da avaliação', 'warning')
+        return { ok: false }
+      }
+      const result = await replyBusinessReview(state.activeAccountId, {
+        location: locationName,
+        reviewId,
+        comment: comment.trim(),
+      })
+      if (result.ok) {
+        toast('Resposta publicada no Google', 'success')
+        await useStore().loadGoogleReviews()
+      } else {
+        toast(result.error || 'Falha ao responder avaliação', 'warning')
+      }
+      return result
+    },
+
+    async createCalendarEvent(cardData = {}) {
+      if (!state.google.connected) {
+        toast('Conecte sua conta Google em Configurações → Google', 'warning')
+        return null
+      }
+      const event = calendarEventFromCard(cardData, {
+        start: cardData.start || '',
+        end: cardData.end || '',
+      })
+      const result = await createGoogleCalendarEvent(state.activeAccountId, event)
+      if (!result.ok) {
+        toast(result.error || 'Falha ao criar evento no Google Agenda', 'warning')
+        return null
+      }
+      toast('Evento criado no Google Agenda', 'success')
+      return result.event
     },
 
     async sendReviewLink(phone = '') {

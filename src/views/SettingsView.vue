@@ -3,10 +3,11 @@ import { reactive, watch, computed, ref } from 'vue'
 import {
   Settings2, Sparkles, Stethoscope, HeartPulse, Scissors, Wrench,
   Save, Palette, Bot, AudioLines, BookOpen, Check, Eye, Zap, PlugZap,
-  Bell, Download, Upload, FileSpreadsheet, Trash2,
+  Bell, Download, Upload, FileSpreadsheet, Trash2, CalendarDays,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 import IntegrationsPanel from '../components/IntegrationsPanel.vue'
+import GooglePanel from '../components/GooglePanel.vue'
 import { parseContactsCSV, contactsToCSV } from '../lib/csv'
 
 const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast, importContacts, addQuickReply, removeQuickReply, toggleTheme } = useStore()
@@ -109,6 +110,9 @@ function apply(t) {
       </button>
       <button class="btn-ghost !py-2 !text-[12px]" :class="tab === 'integrations' && '!border-[var(--brand)] !bg-brand-soft !text-brand'" @click="tab = 'integrations'">
         <PlugZap :size="14" /> Integrações (WhatsApp + IA)
+      </button>
+      <button class="btn-ghost !py-2 !text-[12px]" :class="tab === 'google' && '!border-[var(--brand)] !bg-brand-soft !text-brand'" @click="tab = 'google'">
+        <CalendarDays :size="14" /> Google (Agenda + Avaliações)
       </button>
       <button class="btn-ghost !py-2 !text-[12px]" :class="tab === 'system' && '!border-[var(--brand)] !bg-brand-soft !text-brand'" @click="tab = 'system'">
         <Bell :size="14" /> Sistema & Privacidade
@@ -299,5 +303,6 @@ function apply(t) {
     </template>
 
     <IntegrationsPanel v-if="tab === 'integrations'" />
+    <GooglePanel v-if="tab === 'google'" />
   </div>
 </template>
