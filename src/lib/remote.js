@@ -40,6 +40,20 @@ export async function insertCampaignRun(client, payload) {
   return { ok: !error, error: error ? error.message : null }
 }
 
+export function buildMessagePayload(organizationId, contactId, authorRole, body) {
+  const validRoles = ['contact', 'ai', 'human', 'system']
+  const text = String(body || '').trim()
+  if (!organizationId || !contactId || !text || !validRoles.includes(authorRole)) {
+    return null
+  }
+  return {
+    organization_id: organizationId,
+    contact_id: contactId,
+    author_role: authorRole,
+    body: text,
+  }
+}
+
 export async function insertMessage(client, payload) {
   const { data, error } = await client.from('messages').insert(payload)
   return { ok: !error, error: error ? error.message : null }

@@ -17,6 +17,7 @@ import { messagesByDay, messagesByRole, averageResponseMinutes, funnelConversion
 import { googleCalendarUrl, googleReviewUrl, pixPayload, emailCampaignPayload } from './lib/integrations.js'
 import { shouldNotify, buildNotification } from './lib/notifications.js'
 import {
+  buildMessagePayload,
   buildOrganizationRows,
   fillTemplate,
   insertAuditLog,
@@ -411,6 +412,16 @@ function selectContact(id) {
   state.proposal = ''
 }
 
+async function persistAiReply(accountId, contactId, text) {
+  if (!supabase || !state.auth.session) return
+  const payload = buildMessagePayload(accountId, contactId, 'ai', text)
+  if (!payload) return
+  const result = await insertMessage(supabase, payload)
+  if (result.error) {
+    toast(`Falha ao gravar resposta da IA: ${result.error}`, 'warning')
+  }
+}
+
 async function sendMessage(text) {
   const clean = (text || '').trim()
   if (!clean || !selectedContact.value) return
@@ -438,14 +449,16 @@ async function sendMessage(text) {
   }
 
   if (contact.status === 'ai' && account.aiEnabled) {
+    const wasConfigured = isAIConfigured()
     const reply = await generateReply({ account, contact, userText: clean })
-    setTimeout(() => {
+    setTimeout(async () => {
       contact.messages.push({ from: 'ai', text: reply.text, time })
+      await persistAiReply(account.id, contact.id, reply.text)
       if (reply.source !== 'simulado') {
         if (isWhatsAppConfigured()) sendText(contact.phone, reply.text)
         toast(`Resposta gerada pela IA (${reply.source})`, 'ai')
       }
-    }, isAIConfigured() ? 350 : 1100)
+    }, wasConfigured ? 350 : 1100)
   }
 }
 
@@ -508,9 +521,12 @@ function startReactivation() {
   r.running = true
   r.progress = 0
   const accountId = a.id
+  let busy = false
   const timer = setInterval(async () => {
+    if (busy) return
     const current = state.accounts.find((x) => x.id === accountId)
     if (!current) return clearInterval(timer)
+    busy = true
     const rr = current.reactivation
     rr.progress = Math.min(100, rr.progress + 2)
     rr.sent = Math.min(15, Math.round((rr.progress / 100) * 15))
@@ -539,6 +555,7 @@ function startReactivation() {
         toast('Disparo concluído (sem salvar no Supabase)', 'warning')
       }
     }
+    busy = false
   }, 80)
   dispatchTimers.set(accountId, timer)
 }
@@ -743,14 +760,16 @@ async function ingestInbound(msg) {
   useStore().notifyNewMessage(contact.name, msg.text)
 
   if (account.aiEnabled && contact.status === 'ai') {
+    const wasConfigured = isAIConfigured()
     const reply = await generateReply({ account, contact, userText: msg.text })
-    setTimeout(() => {
+    setTimeout(async () => {
       contact.messages.push({ from: 'ai', text: reply.text, time: nowTime() })
+      await persistAiReply(account.id, contact.id, reply.text)
       if (reply.source !== 'simulado') {
         if (isWhatsAppConfigured()) sendText(contact.phone, reply.text)
         toast(`IA respondeu ${contact.name} no WhatsApp`, 'ai')
       }
-    }, isAIConfigured() ? 300 : 800)
+    }, wasConfigured ? 300 : 800)
 
     const fields = await extractLead({ account, contact })
     if (fields) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { insertCampaignRun, insertMessage, insertAuditLog, ensureAccountData, fillTemplate, insertTemplate } from '../src/lib/remote.js'
+import { insertCampaignRun, insertMessage, insertAuditLog, ensureAccountData, fillTemplate, insertTemplate, buildMessagePayload } from '../src/lib/remote.js'
 
 const payload = {
   organization_id: 'dourados',
@@ -223,4 +223,24 @@ test('insertTemplate devolve erro quando o banco rejeita', async () => {
   })
   assert.equal(result.ok, false)
   assert.equal(result.error, 'Falha RLS')
+})
+
+test('buildMessagePayload monta payload de mensagem com organization_id', () => {
+  const payload = buildMessagePayload('dourados', 'ct1', 'ai', 'Resposta da IA')
+  assert.equal(payload.organization_id, 'dourados')
+  assert.equal(payload.contact_id, 'ct1')
+  assert.equal(payload.author_role, 'ai')
+  assert.equal(payload.body, 'Resposta da IA')
+})
+
+test('buildMessagePayload rejeita organization_id vazio', () => {
+  assert.equal(buildMessagePayload('', 'ct1', 'ai', 'texto'), null)
+})
+
+test('buildMessagePayload rejeita body vazio', () => {
+  assert.equal(buildMessagePayload('dourados', 'ct1', 'ai', ''), null)
+})
+
+test('buildMessagePayload rejeita author_role inválido', () => {
+  assert.equal(buildMessagePayload('dourados', 'ct1', 'invalido', 'texto'), null)
 })
