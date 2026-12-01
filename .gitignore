@@ -9,6 +9,7 @@ evolution/.env
 server/.bridge-data.json
 server/.auto-reply-state.json
 server/.google-tokens.json
+server/.campaigns-data.json
 evolution-qr.png
 *.log
 .DS_Store

@@ -15,6 +15,7 @@ const menus = [
   { id: 'settings', label: 'Configurações do Nicho', icon: Settings2, hint: 'Cérebro' },
   { id: 'users', label: 'Usuários & Permissões', icon: Users, hint: 'Equipe' },
   { id: 'reports', label: 'Relatórios', icon: BarChart3, hint: 'Métricas' },
+  { id: 'campaigns', label: 'Campanhas WhatsApp', icon: MessagesSquare, hint: 'Disparo em massa' },
   { id: 'payments', label: 'Pagamentos & E-mail', icon: Wallet, hint: 'Receita' },
   { id: 'admin', label: 'Administração', icon: ShieldCheck, hint: 'Global' },
 ]

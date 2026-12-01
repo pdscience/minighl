@@ -24,6 +24,12 @@ import {
   listBusinessLocations, listBusinessReviews, replyBusinessReview,
 } from './lib/googleApi.js'
 import {
+  getBridgeCampaigns, createBridgeCampaign, updateBridgeCampaign,
+  getBridgeCampaignContacts, getBridgeCampaignLogs,
+  pauseBridgeCampaign, resumeBridgeCampaign, cancelBridgeCampaign,
+  isCampaignsConfigured,
+} from './lib/campaignsApi.js'
+import {
   buildMessagePayload,
   buildOrganizationRows,
   fillTemplate,
@@ -80,6 +86,14 @@ const state = reactive({
     locations: [],
     reviews: [],
     reviewStats: { average: 0, count: 0 },
+    loading: false,
+    error: null,
+  },
+  campaigns: {
+    list: [],
+    contacts: [],
+    logs: [],
+    summary: {},
     loading: false,
     error: null,
   },
@@ -1575,11 +1589,102 @@ export function useStore() {
       toast('Resposta rápida removida')
     },
 
+    async loadCampaigns() {
+      if (!state.activeAccountId) return
+      state.campaigns.loading = true
+      const result = await getBridgeCampaigns(state.activeAccountId)
+      if (result.ok) state.campaigns.list = result.campaigns
+      else state.campaigns.error = result.error || 'Falha ao carregar campanhas'
+      state.campaigns.loading = false
+      return result
+    },
+
+    async createCampaign(payload = {}) {
+      if (!state.activeAccountId) {
+        toast('Selecione uma subconta', 'warning')
+        return { ok: false }
+      }
+      const result = await createBridgeCampaign({
+        ...payload,
+        organization_id: state.activeAccountId,
+      })
+      if (result.ok) {
+        toast('Campanha criada', 'success')
+        await useStore().loadCampaigns()
+      } else {
+        toast(result.error || 'Falha ao criar campanha', 'warning')
+      }
+      return result
+    },
+
+    async updateCampaign(id, patch = {}) {
+      const result = await updateBridgeCampaign(id, patch)
+      if (result.ok) {
+        toast('Campanha atualizada', 'success')
+        await useStore().loadCampaigns()
+      } else {
+        toast(result.error || 'Falha ao atualizar campanha', 'warning')
+      }
+      return result
+    },
+
+    async pauseCampaign(id) {
+      const result = await pauseBridgeCampaign(id)
+      if (result.ok) {
+        toast('Campanha pausada')
+        await useStore().loadCampaigns()
+      } else {
+        toast(result.error || 'Falha ao pausar campanha', 'warning')
+      }
+      return result
+    },
+
+    async resumeCampaign(id) {
+      const result = await resumeBridgeCampaign(id)
+      if (result.ok) {
+        toast('Campanha ativada')
+        await useStore().loadCampaigns()
+      } else {
+        toast(result.error || 'Falha ao ativar campanha', 'warning')
+      }
+      return result
+    },
+
+    async cancelCampaign(id) {
+      const result = await cancelBridgeCampaign(id)
+      if (result.ok) {
+        toast('Campanha cancelada')
+        await useStore().loadCampaigns()
+      } else {
+        toast(result.error || 'Falha ao cancelar campanha', 'warning')
+      }
+      return result
+    },
+
+    async loadCampaignContacts(campaignId) {
+      const result = await getBridgeCampaignContacts(campaignId)
+      if (result.ok) state.campaigns.contacts = result.contacts
+      else state.campaigns.error = result.error || 'Falha ao carregar contatos'
+      return result
+    },
+
+    async loadCampaignLogs(campaignId) {
+      const result = await getBridgeCampaignLogs(campaignId)
+      if (result.ok) {
+        state.campaigns.logs = result.logs
+        state.campaigns.summary = result.summary
+      } else {
+        state.campaigns.error = result.error || 'Falha ao carregar relatório'
+      }
+      return result
+    },
+
     enterDemo: () => { state.auth.demo = true },
     backendStatus: computed(() => ({
       supabase: isSupabaseConfigured,
       ai: isAIConfigured(),
       whatsapp: isWhatsAppConfigured(),
+      campaigns: isCampaignsConfigured(),
       aiProvider: state.integrations.ai.provider,
       aiModel: state.integrations.ai.model,
       whatsappProvider: state.integrations.whatsapp.provider,

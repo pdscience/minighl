@@ -15,6 +15,7 @@ import UsersView from './views/UsersView.vue'
 import ReportsView from './views/ReportsView.vue'
 import PaymentsView from './views/PaymentsView.vue'
 import AdminView from './views/AdminView.vue'
+import CampaignsView from './views/CampaignsView.vue'
 import LoginView from './views/LoginView.vue'
 
 const { state, setView } = useStore()
@@ -30,6 +31,7 @@ const views = {
   reports: ReportsView,
   payments: PaymentsView,
   admin: AdminView,
+  campaigns: CampaignsView,
 }
 const currentView = computed(() => views[state.activeView] || DashboardView)
 
@@ -41,6 +43,7 @@ const nav = [
   { id: 'settings', label: 'Ajustes', icon: Settings2 },
   { id: 'users', label: 'Equipe', icon: Users },
   { id: 'reports', label: 'Relatórios', icon: BarChart3 },
+  { id: 'campaigns', label: 'Campanhas', icon: MessagesSquare },
   { id: 'payments', label: 'Cobranças', icon: Wallet },
   { id: 'admin', label: 'Admin', icon: ShieldCheck },
 ]

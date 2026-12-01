@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { handleGoogleRequest, googleConfigured } from './google.mjs'
+import { handleCampaignsRequest, startCampaignWorker, stopCampaignWorker, supabaseReady } from './campaigns.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DATA_FILE = path.join(__dirname, '.bridge-data.json')
@@ -727,6 +728,8 @@ export async function createBridgeHandler(req, res) {
 
   if (await handleGoogleRequest(req, res, url, { json, readBody, authorized, redirect })) return
 
+  if (await handleCampaignsRequest(req, res, url, { json, readBody })) return
+
   if (url.pathname === '/health') {
     return json(res, 200, {
       ok: true,
@@ -736,6 +739,7 @@ export async function createBridgeHandler(req, res) {
       evolution: { configured: evoReady(), instance: EVO.instance || null },
       ai: { configured: aiReady(), provider: AI.provider, model: aiModel(), fallbacks: aiCandidates().slice(1) },
       google: { configured: googleConfigured() },
+      campaigns: { configured: supabaseReady() },
       autoReply: autoStatus(),
     })
   }
@@ -966,6 +970,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`[bridge] IA: ${aiReady() ? `${AI.provider}/${aiModel()}` : 'não configurada (defina AI_API_KEY)'}`)
     console.log(`[bridge] auth: ${TOKEN ? 'token obrigatório' : 'aberta (defina BRIDGE_TOKEN para produção)'}`)
     console.log(`[bridge] auto-resposta: ${autoConfig.enabled ? (autoConfig.dryRun ? 'ativa (dry-run)' : 'ativa') : 'desativada'} · ${autoConfig.allContacts ? 'todos os contatos' : `allowlist (${autoConfig.allowlist.length})`}`)
+    console.log(`[bridge] campanhas: ${supabaseReady() ? 'ativas (Supabase)' : 'desativadas (defina SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY)'}`)
     startAutoReplyLoop()
+    startCampaignWorker()
   })
 }
