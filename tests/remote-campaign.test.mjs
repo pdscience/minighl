@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { insertCampaignRun, insertMessage, insertAuditLog } from '../src/lib/remote.js'
+import { insertCampaignRun, insertMessage, insertAuditLog, ensureAccountData } from '../src/lib/remote.js'
 
 const payload = {
   organization_id: 'dourados',
@@ -96,4 +96,82 @@ test('insertAuditLog devolve erro quando o banco rejeita', async () => {
   })
   assert.equal(result.ok, false)
   assert.equal(result.error, 'Falha RLS')
+})
+
+test('ensureAccountData preenche campos faltantes com valores default', () => {
+  const account = { id: 'test-1', name: 'Teste' }
+  const result = ensureAccountData(account)
+
+  assert.equal(result.data.settings.assistant, 'Assistente')
+  assert.equal(result.data.settings.tone, 'Profissional, empático e direto')
+  assert.equal(result.data.settings.brand, '#0D9488')
+  assert.equal(result.data.settings.template, 'odontologia')
+  assert.equal(result.data.niche, 'Odontologia')
+  assert.equal(result.data.aiEnabled, true)
+  assert.equal(Array.isArray(result.data.kpis), true)
+  assert.equal(result.data.kpis.length, 4)
+  assert.equal(Array.isArray(result.data.contacts), true)
+  assert.equal(result.data.contacts.length, 0)
+  assert.equal(Array.isArray(result.data.opportunities), true)
+  assert.equal(result.data.opportunities.length, 0)
+  assert.equal(Array.isArray(result.data.funnel), true)
+  assert.equal(result.data.funnel.length, 4)
+  assert.equal(Array.isArray(result.data.insights.bullets), true)
+  assert.equal(result.data.insights.bullets.length, 3)
+})
+
+test('ensureAccountData não sobrescreve campos que já existem', () => {
+  const account = {
+    id: 'test-2',
+    name: 'Minha Clínica',
+    data: {
+      settings: { assistant: 'Minha Assistente', tone: 'Direto', brand: '#FF0000', template: 'clinica' },
+      niche: 'Clínica Médica',
+      aiEnabled: false,
+      kpis: [{ key: 'test', label: 'Teste', value: '100', sub: 'Sub', icon: 'Bot', trend: '+10%' }],
+      contacts: [{ id: 'c1', name: 'João', phone: '11999999999', status: 'ai' }],
+    },
+  }
+  const result = ensureAccountData(account)
+
+  assert.equal(result.data.settings.assistant, 'Minha Assistente')
+  assert.equal(result.data.settings.tone, 'Direto')
+  assert.equal(result.data.settings.brand, '#FF0000')
+  assert.equal(result.data.settings.template, 'clinica')
+  assert.equal(result.data.niche, 'Clínica Médica')
+  assert.equal(result.data.aiEnabled, false)
+  assert.equal(result.data.kpis.length, 1)
+  assert.equal(result.data.kpis[0].key, 'test')
+  assert.equal(result.data.contacts.length, 1)
+  assert.equal(result.data.contacts[0].name, 'João')
+})
+
+test('ensureAccountData retorna um novo objeto sem mutar o original', () => {
+  const original = { id: 'test-3', name: 'Original', data: {} }
+  const result = ensureAccountData(original)
+
+  assert.notEqual(result, original)
+  assert.notEqual(result.data, original.data)
+  assert.equal(Object.keys(original.data).length, 0)
+  assert.equal(result.data.settings.assistant, 'Assistente')
+})
+
+test('ensureAccountData funciona com account sem data', () => {
+  const account = { id: 'test-4', name: 'Sem Data' }
+  const result = ensureAccountData(account)
+
+  assert.equal(result.data.settings.assistant, 'Assistente')
+  assert.equal(result.data.settings.tone, 'Profissional, empático e direto')
+  assert.equal(Array.isArray(result.data.kpis), true)
+  assert.equal(result.data.kpis.length, 4)
+})
+
+test('ensureAccountData funciona com account totalmente vazio', () => {
+  const account = {}
+  const result = ensureAccountData(account)
+
+  assert.equal(result.id, undefined)
+  assert.equal(result.name, undefined)
+  assert.equal(result.data.settings.assistant, 'Assistente')
+  assert.equal(Array.isArray(result.data.kpis), true)
 })

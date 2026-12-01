@@ -26,7 +26,8 @@ export function mergeRemoteAccounts(localAccounts, remoteRows, orgRoles, activeA
       }
       continue
     }
-    accounts.push({ ...remote, id: row.id, name: row.name || remote.name })
+    const normalized = ensureAccountData({ ...remote, id: row.id, name: row.name || remote.name })
+    accounts.push(normalized)
   }
   const nextActiveId = accounts.some((account) => account.id === activeAccountId)
     ? activeAccountId
@@ -47,6 +48,68 @@ export async function insertMessage(client, payload) {
 export async function insertAuditLog(client, payload) {
   const { data, error } = await client.from('audit_log').insert(payload)
   return { ok: !error, error: error ? error.message : null }
+}
+
+export function ensureAccountData(account) {
+  const copy = { ...account }
+
+  const data = account.data || {}
+
+  copy.data = {
+    settings: {
+      template: data.settings?.template || 'odontologia',
+      knowledge: data.settings?.knowledge || '',
+      assistant: data.settings?.assistant || 'Assistente',
+      tone: data.settings?.tone || 'Profissional, empático e direto',
+      brand: data.settings?.brand || '#0D9488',
+      quickReplies: data.settings?.quickReplies ?? true,
+      autoFallback: data.settings?.autoFallback ?? true,
+    },
+    niche: data.niche || 'Odontologia',
+    brand: data.brand || '#0D9488',
+    short: data.short || (account.name ? account.name.split(' ').map((n) => n[0]).slice(0, 2).join('') : ''),
+    aiEnabled: data.aiEnabled ?? true,
+    kpis: Array.isArray(data.kpis) ? data.kpis : [
+      { key: 'leads', label: 'Leads atendidos pela IA', value: '0', sub: 'Sem atendimentos', icon: 'Bot', trend: '0%' },
+      { key: 'appts', label: 'Agendamentos gerados', value: '0', sub: 'Sem agendamentos', icon: 'CalendarCheck', trend: '0%' },
+      { key: 'react', label: 'Clientes reativados', value: '0', sub: 'Sem campanhas', icon: 'RefreshCw', trend: '0%' },
+      { key: 'reviews', label: 'Novas avaliações Google', value: '0', sub: 'Sem avaliações', icon: 'Star', trend: '0%' },
+    ],
+    opportunities: Array.isArray(data.opportunities) ? data.opportunities : [],
+    contacts: Array.isArray(data.contacts) ? data.contacts : [],
+    funnel: Array.isArray(data.funnel) && data.funnel.length > 0 ? data.funnel : [
+      { id: 's0', title: 'Novo Lead (IA)', hint: 'Entrou pelo WhatsApp', cards: [] },
+      { id: 's1', title: 'Qualificado (Secretária)', hint: 'Dados confirmados', cards: [] },
+      { id: 's2', title: 'Agendado', hint: 'Horário reservado', cards: [] },
+      { id: 's3', title: 'Concluído (Pós-Venda)', hint: 'Pós-atendimento', cards: [] },
+    ],
+    insights: {
+      headline: data.insights?.headline || 'Sem insights ainda.',
+      bullets: Array.isArray(data.insights?.bullets) ? data.insights.bullets : [
+        'Nenhum atendimento registrado ainda.',
+        'Comece adicionando contatos ou aguarde mensagens do WhatsApp.',
+        'A IA vai resumir automaticamente as conversas.',
+      ],
+    },
+    reactivation: {
+      fileName: data.reactivation?.fileName || '',
+      campaign: data.reactivation?.campaign || '',
+      message: data.reactivation?.message || '',
+      sent: data.reactivation?.sent ?? 0,
+      replies: data.reactivation?.replies ?? 0,
+      booked: data.reactivation?.booked ?? 0,
+      progress: data.reactivation?.progress ?? 0,
+      running: data.reactivation?.running ?? false,
+    },
+    google: {
+      url: data.google?.url || '',
+      delay: data.google?.delay || '2h',
+      protection: data.google?.protection ?? true,
+      saved: data.google?.saved ?? false,
+    },
+  }
+
+  return copy
 }
 
 export function buildOrganizationRows(accounts, orgRoles, now) {
