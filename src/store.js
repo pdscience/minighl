@@ -304,10 +304,15 @@ function advanceCard(stageIndex, cardId) {
 
 async function addCardToFunnel(cardData) {
   const account = activeAccount.value
-  if (!account || !account.funnel || account.funnel.length === 0) return
+  if (!account) return
 
-  const firstStage = account.funnel[0]
-  if (!firstStage || !firstStage.cards) return
+  const funnel = account.funnel || []
+  let firstStage = funnel[0]
+
+  if (!firstStage || !firstStage.cards) {
+    firstStage = { id: 's0', title: 'Novo Lead (IA)', hint: 'Entrou pelo WhatsApp', cards: [] }
+    funnel.push(firstStage)
+  }
 
   const newCard = {
     id: `card-${Date.now()}`,
