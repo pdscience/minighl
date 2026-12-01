@@ -3,11 +3,24 @@ import { reactive, watch, computed, ref } from 'vue'
 import {
   Settings2, Sparkles, Stethoscope, HeartPulse, Scissors, Wrench,
   Save, Palette, Bot, AudioLines, BookOpen, Check, Eye, Zap, PlugZap,
+  Bell, Download,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 import IntegrationsPanel from '../components/IntegrationsPanel.vue'
 
-const { state, activeAccount, applyTemplate, saveSettings } = useStore()
+const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast } = useStore()
+
+function backupData() {
+  const data = JSON.stringify(activeAccount.value, null, 2)
+  const blob = new Blob([data], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `backup-${activeAccount.value.id}-${new Date().toISOString().slice(0, 10)}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+  toast('Backup da subconta exportado', 'success')
+}
 const tab = ref('niche')
 const draft = reactive({ template: '', knowledge: '', assistant: '', tone: '', brand: '', quickReplies: true, autoFallback: true })
 
@@ -50,7 +63,41 @@ function apply(t) {
       <button class="btn-ghost !py-2 !text-[12px]" :class="tab === 'integrations' && '!border-[var(--brand)] !bg-brand-soft !text-brand'" @click="tab = 'integrations'">
         <PlugZap :size="14" /> Integrações (WhatsApp + IA)
       </button>
+      <button class="btn-ghost !py-2 !text-[12px]" :class="tab === 'system' && '!border-[var(--brand)] !bg-brand-soft !text-brand'" @click="tab = 'system'">
+        <Bell :size="14" /> Sistema & Privacidade
+      </button>
     </div>
+
+    <template v-if="tab === 'system'">
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <section class="surface p-5">
+          <h2 class="text-[14px] font-bold text-slate-900">Notificações</h2>
+          <p class="mt-1 text-[11px] text-slate-400">Receba avisos quando chegar mensagem nova no WhatsApp.</p>
+          <div class="mt-4 flex items-center justify-between rounded-xl border border-slate-100 p-4">
+            <div>
+              <p class="text-[12px] font-semibold text-slate-700">Notificações do navegador</p>
+              <p class="text-[10px] text-slate-400">Status: {{ state.notifications.permission }}</p>
+            </div>
+            <button class="btn-brand !py-2 !text-[11px]" :disabled="state.notifications.enabled" @click="enableNotifications">
+              {{ state.notifications.enabled ? 'Ativadas' : 'Ativar' }}
+            </button>
+          </div>
+        </section>
+
+        <section class="surface p-5">
+          <h2 class="text-[14px] font-bold text-slate-900">Backup & Privacidade</h2>
+          <p class="mt-1 text-[11px] text-slate-400">Exporte seus dados ou gerencie a privacidade.</p>
+          <div class="mt-4 space-y-2">
+            <button class="btn-ghost w-full !py-3 !text-[12px]" @click="backupData">
+              <Download :size="14" /> Baixar backup da subconta (JSON)
+            </button>
+            <p class="rounded-xl bg-amber-50 p-3 text-[10px] leading-relaxed text-amber-700">
+              Para excluir dados de um cliente específico (LGPD), abra a conversa dele em Conversas e use o botão de exclusão na ficha do lead.
+            </p>
+          </div>
+        </section>
+      </div>
+    </template>
 
     <template v-if="tab === 'niche'">
     <section class="surface p-5 sm:p-6">
@@ -152,6 +199,6 @@ function apply(t) {
     </div>
     </template>
 
-    <IntegrationsPanel v-else />
+    <IntegrationsPanel v-if="tab === 'integrations'" />
   </div>
 </template>

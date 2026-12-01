@@ -61,6 +61,13 @@ export function fillTemplate(text, variables = {}) {
   })
 }
 
+export function removeContactFromAccount(account, contactId) {
+  const copy = { ...account }
+  copy.contacts = (Array.isArray(account.contacts) ? account.contacts : [])
+    .filter((contact) => contact.id !== contactId)
+  return copy
+}
+
 export function ensureAccountData(account) {
   const copy = { ...account }
 

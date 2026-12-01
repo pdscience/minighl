@@ -15,6 +15,7 @@ import {
 import { restoreInbound, nextInbound } from './lib/inbound.js'
 import { messagesByDay, messagesByRole, averageResponseMinutes, funnelConversion, revenueEstimate } from './lib/reports.js'
 import { googleCalendarUrl, googleReviewUrl, pixPayload, emailCampaignPayload } from './lib/integrations.js'
+import { shouldNotify, buildNotification } from './lib/notifications.js'
 import {
   buildOrganizationRows,
   fillTemplate,
@@ -79,6 +80,10 @@ const state = reactive({
     error: null,
     ready: false,
     demo: false,
+  },
+  notifications: {
+    enabled: false,
+    permission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   },
 })
 
@@ -735,6 +740,7 @@ async function ingestInbound(msg) {
   }
   contact.messages.push({ from: 'contact', text: msg.text, time: nowTime() })
   contact.unread = (contact.unread || 0) + 1
+  useStore().notifyNewMessage(contact.name, msg.text)
 
   if (account.aiEnabled && contact.status === 'ai') {
     const reply = await generateReply({ account, contact, userText: msg.text })
@@ -922,6 +928,51 @@ export function useStore() {
       } catch (error) {
         console.error('Erro ao carregar usuários:', error)
       }
+    },
+
+    async enableNotifications() {
+      if (typeof Notification === 'undefined') {
+        toast('Notificações não suportadas neste navegador', 'warning')
+        return false
+      }
+      const permission = await Notification.requestPermission()
+      state.notifications.permission = permission
+      state.notifications.enabled = permission === 'granted'
+      toast(permission === 'granted' ? 'Notificações ativadas' : 'Permissão negada', permission === 'granted' ? 'success' : 'warning')
+      return permission === 'granted'
+    },
+
+    notifyNewMessage(contactName, text) {
+      if (!shouldNotify(state.notifications.enabled, state.notifications.permission)) return
+      const { title, body } = buildNotification(contactName, text)
+      try {
+        new Notification(title, { body, icon: './icon.svg', tag: 'mini-ghl-message' })
+      } catch {
+      }
+    },
+
+    async deleteContactData(contactId) {
+      if (!contactId) return
+      const account = activeAccount.value
+      if (!account) return
+      const { removeContactFromAccount } = await import('./lib/remote.js')
+      const updated = removeContactFromAccount(account, contactId)
+      state.accounts = state.accounts.map((a) => (a.id === account.id ? updated : a))
+
+      if (supabase && state.auth.session) {
+        await supabase.from('messages').delete().eq('organization_id', account.id).eq('contact_id', contactId)
+        await supabase.from('organizations').upsert({
+          id: account.id,
+          name: account.name,
+          slug: account.id,
+          niche: account.niche,
+          brand_color: account.brand,
+          data: updated,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'id' })
+      }
+      if (state.selectedContactId === contactId) state.selectedContactId = null
+      toast('Dados do contato excluídos (LGPD)', 'warning')
     },
 
     makeCalendarLink(cardData = {}) {

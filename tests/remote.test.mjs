@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeAccount, buildOrganizationRows, mergeRemoteAccounts } from '../src/lib/remote.js'
+import { sanitizeAccount, buildOrganizationRows, mergeRemoteAccounts, removeContactFromAccount } from '../src/lib/remote.js'
 
 const now = '2026-11-30T12:00:00.000Z'
 const accounts = [
@@ -60,4 +60,24 @@ test('mergeRemoteAccounts preserva contas locais quando não há organizações 
   assert.deepEqual(result.accounts, accounts)
   assert.equal(result.activeAccountId, 'vida')
   assert.deepEqual(result.emptyIds, [])
+})
+
+test('removeContactFromAccount remove contato sem mutar original', () => {
+  const account = {
+    id: 'dourados',
+    contacts: [
+      { id: 'c1', name: 'Ana' },
+      { id: 'c2', name: 'odisney' },
+    ],
+  }
+  const result = removeContactFromAccount(account, 'c2')
+  assert.equal(result.contacts.length, 1)
+  assert.equal(result.contacts[0].id, 'c1')
+  assert.equal(account.contacts.length, 2)
+})
+
+test('removeContactFromAccount mantém conta quando id não existe', () => {
+  const account = { id: 'dourados', contacts: [{ id: 'c1' }] }
+  const result = removeContactFromAccount(account, 'inexistente')
+  assert.equal(result.contacts.length, 1)
 })

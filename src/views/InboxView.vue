@@ -3,12 +3,12 @@ import { ref, computed, watch, nextTick } from 'vue'
 import {
   MessagesSquare, Search, Bot, UserRound, Send, PauseCircle, PlayCircle,
   Sparkles, Phone, Copy, Clock3, Globe, Tag, Zap, ArrowLeft, CheckCheck,
-  FileText, Paperclip,
+  FileText, Paperclip, Trash2,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 import { sendMedia } from '../lib/whatsapp'
 
-const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal, filledTemplate, toast } = useStore()
+const { state, activeAccount, selectedContact, filteredContacts, selectContact, sendMessage, takeOver, handBackToAI, generateProposal, copyProposal, filledTemplate, toast, deleteContactData } = useStore()
 
 const draft = ref('')
 const mobilePane = ref('list')
@@ -16,6 +16,17 @@ const chatScroll = ref(null)
 const showTemplates = ref(false)
 const fileInput = ref(null)
 const sendingFile = ref(false)
+const deleteConfirm = ref(false)
+
+function confirmDeleteContact() {
+  deleteConfirm.value = true
+}
+
+async function deleteContact() {
+  if (!selectedContact.value) return
+  await deleteContactData(selectedContact.value.id)
+  deleteConfirm.value = false
+}
 
 async function onFileSelected(event) {
   const file = event.target.files?.[0]
@@ -244,6 +255,21 @@ watch(
             <pre class="whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-slate-600">{{ state.proposal }}</pre>
           </div>
           <p class="mt-4 text-center text-[10px] text-slate-400">Atualizado em tempo real pela IA</p>
+
+          <div class="mt-4 border-t border-slate-200 pt-3">
+            <button
+              class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2 text-[10px] font-bold text-rose-600 transition hover:bg-rose-50"
+              @click="confirmDeleteContact"
+            >
+              <Trash2 :size="12" /> Excluir dados do cliente (LGPD)
+            </button>
+            <p v-if="deleteConfirm" class="mt-2 rounded-lg bg-rose-50 p-2 text-center text-[10px] text-rose-700">
+              Tem certeza? Isso apaga o contato e todas as mensagens dele.
+            </p>
+            <button v-if="deleteConfirm" class="mt-2 w-full rounded-lg bg-rose-600 py-2 text-[11px] font-bold text-white" @click="deleteContact">
+              Confirmar exclusão
+            </button>
+          </div>
         </template>
       </aside>
     </div>
