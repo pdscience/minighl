@@ -1,8 +1,8 @@
 <script setup>
-import { ChevronDown, Check, LogOut, MessageCircle, Bot, Pause, Menu, Bell, ShieldCheck, RefreshCw } from 'lucide-vue-next'
+import { ChevronDown, Check, LogOut, MessageCircle, Bot, Pause, Menu, Bell, ShieldCheck, RefreshCw, Sun, Moon } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, backendStatus, signOut } = useStore()
+const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, backendStatus, signOut, toggleTheme } = useStore()
 </script>
 
 <template>
@@ -89,6 +89,14 @@ const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, ba
           </span>
         </button>
 
+        <button
+          class="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+          :title="state.theme === 'dark' ? 'Mudar para modo claro' : 'Mudar para modo escuro'"
+          :aria-label="state.theme === 'dark' ? 'Modo claro' : 'Modo escuro'"
+          @click="toggleTheme"
+        >
+          <component :is="state.theme === 'dark' ? Sun : Moon" :size="18" />
+        </button>
         <button class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold transition border-slate-200 bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600" @click="signOut">
           <LogOut :size="14" />
           <span class="hidden sm:inline">Sair</span>

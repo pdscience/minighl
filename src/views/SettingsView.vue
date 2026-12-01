@@ -9,7 +9,7 @@ import { useStore } from '../store'
 import IntegrationsPanel from '../components/IntegrationsPanel.vue'
 import { parseContactsCSV, contactsToCSV } from '../lib/csv'
 
-const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast, importContacts, addQuickReply, removeQuickReply } = useStore()
+const { state, activeAccount, applyTemplate, saveSettings, enableNotifications, toast, importContacts, addQuickReply, removeQuickReply, toggleTheme } = useStore()
 
 const contactFile = ref(null)
 const qrShortcut = ref('')
@@ -117,6 +117,20 @@ function apply(t) {
 
     <template v-if="tab === 'system'">
       <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <section class="surface p-5">
+          <h2 class="text-[14px] font-bold text-slate-900">Aparência</h2>
+          <p class="mt-1 text-[11px] text-slate-400">Escolha entre o modo claro e o modo escuro.</p>
+          <div class="mt-4 flex items-center justify-between rounded-xl border border-slate-100 p-4">
+            <div>
+              <p class="text-[12px] font-semibold text-slate-700">Modo {{ state.theme === 'dark' ? 'escuro' : 'claro' }}</p>
+              <p class="text-[10px] text-slate-400">A preferência fica salva neste navegador.</p>
+            </div>
+            <button class="btn-ghost !py-2 !text-[11px]" @click="toggleTheme">
+              {{ state.theme === 'dark' ? 'Usar claro' : 'Usar escuro' }}
+            </button>
+          </div>
+        </section>
+
         <section class="surface p-5">
           <h2 class="text-[14px] font-bold text-slate-900">Notificações</h2>
           <p class="mt-1 text-[11px] text-slate-400">Receba avisos quando chegar mensagem nova no WhatsApp.</p>

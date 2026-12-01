@@ -17,6 +17,7 @@ import { messagesByDay, messagesByRole, averageResponseMinutes, funnelConversion
 import { googleCalendarUrl, googleReviewUrl, pixPayload, emailCampaignPayload } from './lib/integrations.js'
 import { shouldNotify, buildNotification } from './lib/notifications.js'
 import { checkPermission } from './lib/admin.js'
+import { getInitialTheme, applyTheme } from './lib/theme.js'
 import {
   buildMessagePayload,
   buildOrganizationRows,
@@ -51,6 +52,7 @@ const state = reactive({
   accounts: saved?.accounts || createSeedAccounts(),
   activeAccountId: saved?.activeAccountId || 'dourados',
   activeView: 'dashboard',
+  theme: getInitialTheme(),
   sidebarOpen: false,
   accountMenuOpen: false,
   toasts: [],
@@ -898,6 +900,10 @@ export function useStore() {
     selectedContact,
     filteredContacts,
     can,
+    toggleTheme() {
+      state.theme = applyTheme(state.theme === 'dark' ? 'light' : 'dark')
+      return state.theme
+    },
     toast,
     setView,
     selectAccount,
