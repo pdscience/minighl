@@ -7,7 +7,17 @@ import {
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, loadSampleList, startReactivation, toast } = useStore()
+const { state, activeAccount, loadSampleList, startReactivation, toast, makeReviewLink, sendReviewLink } = useStore()
+
+const reviewPhone = ref('')
+
+function openReviewLink() {
+  window.open(makeReviewLink(), '_blank', 'noopener')
+}
+
+async function sendReview() {
+  await sendReviewLink(reviewPhone.value)
+}
 const fileInput = ref(null)
 
 function onFile(e) {
@@ -169,6 +179,16 @@ function saveGoogle() {
           </div>
 
           <button class="btn-brand mt-5 w-full !py-3" @click="saveGoogle"><Check :size="16" /> Salvar configuração</button>
+
+          <div class="mt-5 rounded-xl border border-brand bg-brand-soft p-4">
+            <p class="flex items-center gap-1.5 text-[12px] font-bold text-slate-800"><Star :size="14" class="text-brand" /> Pedir avaliação real</p>
+            <p class="mt-1 text-[10px] leading-relaxed text-slate-500">Envie o link do seu perfil no Google para o cliente avaliar de verdade.</p>
+            <div class="mt-3 flex gap-2">
+              <input v-model="reviewPhone" class="field !text-[12px]" placeholder="Telefone do cliente (opcional)" />
+              <button class="btn-ghost shrink-0" @click="openReviewLink" title="Abrir link"><ExternalLink :size="14" /></button>
+              <button class="btn-brand shrink-0" @click="sendReview"><Send :size="14" /> Enviar</button>
+            </div>
+          </div>
         </section>
 
         <section class="space-y-5 xl:col-span-2">

@@ -1,9 +1,15 @@
 <script setup>
 import { ref } from 'vue'
-import { Columns3, ArrowRight, GripVertical, Phone, Clock3, Sparkles, Plus, MoveRight } from 'lucide-vue-next'
+import { Columns3, ArrowRight, GripVertical, Phone, Clock3, Sparkles, Plus, MoveRight, CalendarDays } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, moveCard, advanceCard, addCardToFunnel } = useStore()
+const { state, activeAccount, moveCard, advanceCard, addCardToFunnel, makeCalendarLink, toast } = useStore()
+
+function scheduleCard(card) {
+  const link = makeCalendarLink({ title: `Consulta - ${card.name}`, description: card.summary || card.service })
+  window.open(link, '_blank', 'noopener')
+  toast('Link do Google Agenda aberto', 'ai')
+}
 const dragging = ref(null)
 const overStage = ref(null)
 const showAddCardForm = ref(false)
@@ -88,14 +94,23 @@ const soft = [
 
             <div class="mt-3 flex items-center justify-between gap-2">
               <span class="flex items-center gap-1 text-[10px] font-medium text-slate-400"><Clock3 :size="10" /> {{ card.time }}</span>
-              <button
-                v-if="si < activeAccount.funnel.length - 1"
-                class="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-brand transition hover:bg-[var(--brand-soft)]"
-                @click="advanceCard(si, card.id)"
-              >
-                Avançar <ArrowRight :size="12" />
-              </button>
-              <span v-else class="chip bg-emerald-50 text-emerald-700">Concluído ✓</span>
+              <div class="flex items-center gap-1">
+                <button
+                  class="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-slate-500 transition hover:bg-slate-100"
+                  title="Agendar no Google Agenda"
+                  @click="scheduleCard(card)"
+                >
+                  <CalendarDays :size="12" />
+                </button>
+                <button
+                  v-if="si < activeAccount.funnel.length - 1"
+                  class="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-brand transition hover:bg-[var(--brand-soft)]"
+                  @click="advanceCard(si, card.id)"
+                >
+                  Avançar <ArrowRight :size="12" />
+                </button>
+                <span v-else class="chip bg-emerald-50 text-emerald-700">Concluído ✓</span>
+              </div>
             </div>
           </article>
 

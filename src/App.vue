@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { LayoutDashboard, Columns3, MessagesSquare, RefreshCw, Settings2, Users, BarChart3 } from 'lucide-vue-next'
+import { LayoutDashboard, Columns3, MessagesSquare, RefreshCw, Settings2, Users, BarChart3, Wallet } from 'lucide-vue-next'
 import { useStore } from './store'
 import { isSupabaseConfigured } from './lib/supabase'
 import Topbar from './components/Topbar.vue'
@@ -13,6 +13,7 @@ import ReactivationView from './views/ReactivationView.vue'
 import SettingsView from './views/SettingsView.vue'
 import UsersView from './views/UsersView.vue'
 import ReportsView from './views/ReportsView.vue'
+import PaymentsView from './views/PaymentsView.vue'
 import LoginView from './views/LoginView.vue'
 
 const { state, setView } = useStore()
@@ -26,6 +27,7 @@ const views = {
   settings: SettingsView,
   users: UsersView,
   reports: ReportsView,
+  payments: PaymentsView,
 }
 const currentView = computed(() => views[state.activeView] || DashboardView)
 
@@ -37,6 +39,7 @@ const nav = [
   { id: 'settings', label: 'Ajustes', icon: Settings2 },
   { id: 'users', label: 'Equipe', icon: Users },
   { id: 'reports', label: 'Relatórios', icon: BarChart3 },
+  { id: 'payments', label: 'Cobranças', icon: Wallet },
 ]
 </script>
 

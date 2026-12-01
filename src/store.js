@@ -14,6 +14,7 @@ import {
 } from './lib/whatsapp.js'
 import { restoreInbound, nextInbound } from './lib/inbound.js'
 import { messagesByDay, messagesByRole, averageResponseMinutes, funnelConversion, revenueEstimate } from './lib/reports.js'
+import { googleCalendarUrl, googleReviewUrl, pixPayload, emailCampaignPayload } from './lib/integrations.js'
 import {
   buildOrganizationRows,
   fillTemplate,
@@ -921,6 +922,96 @@ export function useStore() {
       } catch (error) {
         console.error('Erro ao carregar usuários:', error)
       }
+    },
+
+    makeCalendarLink(cardData = {}) {
+      const title = cardData.title || 'Consulta agendada'
+      const description = cardData.description || `${activeAccount.value?.name || ''} - ${activeAccount.value?.settings?.assistant || ''}`
+      return googleCalendarUrl({
+        title,
+        description,
+        start: cardData.start || '',
+        end: cardData.end || '',
+      })
+    },
+
+    makeReviewLink() {
+      const account = activeAccount.value
+      return googleReviewUrl(account?.google?.url || '', account?.name || '')
+    },
+
+    async sendReviewLink(phone = '') {
+      const link = useStore().makeReviewLink()
+      const number = String(phone || '').replace(/\D/g, '')
+      if (!number) {
+        toast('Informe o telefone do cliente', 'warning')
+        return
+      }
+      const text = `Olá! Se você gostou do nosso atendimento, deixe uma avaliação: ${link}`
+      if (isWhatsAppConfigured()) {
+        const result = await sendText(number, text)
+        toast(result.ok ? 'Link de avaliação enviado' : 'Falha ao enviar link', result.ok ? 'success' : 'warning')
+      } else {
+        toast('WhatsApp não configurado. Link copiado para referência.', 'warning')
+      }
+      return link
+    },
+
+    makePixCode({ key = '', amount = 0, description = '' } = {}) {
+      const account = activeAccount.value
+      return pixPayload({
+        key: key || account?.settings?.pixKey || '',
+        amount,
+        name: account?.name || '',
+        city: 'Dourados',
+      })
+    },
+
+    async createPaymentRequest({ description = '', amount = 0, key = '', phone = '' } = {}) {
+      if (!supabase || !state.auth.session) return
+      const brCode = useStore().makePixCode({ key, amount, description })
+      if (!brCode) {
+        toast('Informe uma chave Pix válida', 'warning')
+        return
+      }
+      const { error } = await supabase.from('payment_requests').insert({
+        organization_id: state.activeAccountId,
+        description: description || 'Cobrança',
+        amount,
+        pix_key: key || activeAccount.value?.settings?.pixKey || '',
+        br_code: brCode,
+      })
+      if (error) {
+        toast(`Erro ao salvar cobrança: ${error.message}`, 'warning')
+        return
+      }
+      if (phone && isWhatsAppConfigured()) {
+        const text = `Olá! Segue o código Pix (copia e cola) para pagamento de ${description}: ${brCode}`
+        await sendText(phone, text)
+      }
+      toast('Cobrança Pix criada com sucesso', 'success')
+      return brCode
+    },
+
+    async sendEmailCampaign({ to = [], subject = '', body = '' } = {}) {
+      const payload = emailCampaignPayload({ to, subject, body })
+      if (!payload) {
+        toast('Informe pelo menos um destinatário', 'warning')
+        return
+      }
+      if (!supabase || !state.auth.session) return
+      const { error } = await supabase.from('email_campaigns').insert({
+        organization_id: state.activeAccountId,
+        subject,
+        body,
+        recipients: to,
+      })
+      if (error) {
+        toast(`Erro ao salvar campanha: ${error.message}`, 'warning')
+        return
+      }
+      toast('Campanha de e-mail registrada. Envio real requer provider configurado.', 'ai')
+      return payload
     },
 
     reportMetrics() {
