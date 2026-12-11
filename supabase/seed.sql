@@ -52,7 +52,6 @@ select v.* from (values
 ('dourados', 'ct2', 'contact', 'Dói um dente aqui do lado, tem vaga hoje?', now()),
 ('dourados', 'ct2', 'ai', 'Oi, tudo bem? Consegui ver sua mensagem e já separei os horários!', now()),
 ('dourados', 'ct2', 'contact', 'pela dor! Temos uma vaga emergencial hoje às 17h30.', now()),
-('dourados', 'ct2', 'human', 'Assumi a conversa. Já estou verificando os horários com a equipe.', now()),
 ('dourados', 'ct3', 'contact', 'Gostaria de um orçamento para implante.', now()),
 ('dourados', 'ct3', 'ai', 'Oi! Vi que você tentou agendar ontem à noite. Posso te ajudar agora?', now()),
 ('dourados', 'ct3', 'contact', 'seu contato para a secretária montar o orçamento. 💙', now()),
@@ -62,7 +61,6 @@ select v.* from (values
 ('dourados', 'ct5', 'contact', 'Preciso agendar uma limpeza, tenho convênio Amil.', now()),
 ('dourados', 'ct5', 'ai', 'Oi, tudo bem? Consegui ver sua mensagem e já separei os horários!', now()),
 ('dourados', 'ct5', 'contact', 'Aceitamos Amil. Tenho 10h ou 15h — qual prefere?', now()),
-('dourados', 'ct5', 'human', 'Assumi a conversa. Já estou verificando os horários com a equipe.', now()),
 ('dourados', 'ct6', 'contact', 'Dói um dente aqui do lado, tem vaga hoje?', now()),
 ('dourados', 'ct6', 'ai', 'Oi! Vi que você tentou agendar ontem à noite. Posso te ajudar agora?', now()),
 ('dourados', 'ct6', 'contact', 'pela dor! Temos uma vaga emergencial hoje às 17h30.', now()),
@@ -152,7 +150,7 @@ select v.* from (values
 ('dourados', 'Retorno Limpeza 6 Meses', 'whatsapp', 15, 15, 7, 2, 'done', now()),
 ('vida', 'Check-up Anual', 'whatsapp', 15, 15, 7, 2, 'done', now()),
 ('autocenter', 'Revisão 6 Meses', 'whatsapp', 15, 15, 7, 2, 'done', now()),
-('linuxis', 'Aumento de Leads', 'whatsapp', 15, 15, 7, 2, 'done', now()),
+('linuxis', 'Aumento de Leads', 'whatsapp', 15, 15, 7, 2, 'done', now())
 ) as v(organization_id, campaign, channel, total, sent, replies, booked, status, created_at)
 where not exists (
   select 1 from public.campaign_runs c
