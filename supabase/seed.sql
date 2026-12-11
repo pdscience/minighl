@@ -117,29 +117,29 @@ select v.* from (values
 ('autocenter', 'ct19', 'contact', 'Preciso trocar o óleo e alinhar.', now()),
 ('autocenter', 'ct19', 'ai', 'Olá! Já anotei os dados. Vou solicitar uma avaliação para você.', now()),
 ('autocenter', 'ct19', 'contact', 'amanhã às 8h. Confirmo para você?', now()),
-('linuxis', 'ct18', 'contact', 'Fazem gestão de redes sociais?', now())
-('linuxis', 'ct18', 'ai', 'Oi! Aqui é o Linus, consultor da Linuxis. Como posso ajudar seu negócio a crescer?', now())
-('linuxis', 'ct18', 'contact', 'Fazemos sim! Gestão completa de redes sociais com calendário e relatórios. Posso te explicar?', now())
-('linuxis', 'ct19', 'contact', 'Quanto custa uma consultoria de marketing?', now())
-('linuxis', 'ct19', 'ai', 'Olá! Recebi sua mensagem. Posso te ajudar a atrair mais clientes?', now())
-('linuxis', 'ct19', 'contact', 'A partir de um plano mensal com metas claras de leads. Posso enviar uma proposta hoje.', now())
-('linuxis', 'ct20', 'contact', 'Vocês ajudam a aparecer no Google?', now())
-('linuxis', 'ct20', 'ai', 'Oi! Já separei um diagnóstico rápido da sua presença digital para você.', now())
-('linuxis', 'ct20', 'contact', 'Sim! Começamos com um diagnóstico gratuito da sua presença digital e do seu Google Meu Negócio.', now())
-('linuxis', 'ct21', 'contact', 'Quero mais clientes no WhatsApp, como funciona?', now())
-('linuxis', 'ct21', 'ai', 'Oi! Aqui é o Linus, consultor da Linuxis. Como posso ajudar seu negócio a crescer?', now())
-('linuxis', 'ct21', 'contact', 'Nossa consultoria começa com um plano de 90 dias focado em leads e SEO. Quer que eu marque uma call?', now())
-('linuxis', 'ct22', 'contact', 'Fazem gestão de redes sociais?', now())
-('linuxis', 'ct22', 'ai', 'Olá! Recebi sua mensagem. Posso te ajudar a atrair mais clientes?', now())
-('linuxis', 'ct22', 'contact', 'Fazemos sim! Gestão completa de redes sociais com calendário e relatórios. Posso te explicar?', now())
-('linuxis', 'ct23', 'contact', 'Quanto custa uma consultoria de marketing?', now())
-('linuxis', 'ct23', 'ai', 'Oi! Já separei um diagnóstico rápido da sua presença digital para você.', now())
-('linuxis', 'ct23', 'contact', 'A partir de um plano mensal com metas claras de leads. Posso enviar uma proposta hoje.', now())
-('linuxis', 'ct24', 'contact', 'Vocês ajudam a aparecer no Google?', now())
-('linuxis', 'ct24', 'ai', 'Oi! Aqui é o Linus, consultor da Linuxis. Como posso ajudar seu negócio a crescer?', now())
-('linuxis', 'ct24', 'contact', 'Sim! Começamos com um diagnóstico gratuito da sua presença digital e do seu Google Meu Negócio.', now())
-('linuxis', 'ct25', 'contact', 'Quero mais clientes no WhatsApp, como funciona?', now())
-('linuxis', 'ct25', 'ai', 'Olá! Recebi sua mensagem. Posso te ajudar a atrair mais clientes?', now())
+('linuxis', 'ct18', 'contact', 'Fazem gestão de redes sociais?', now()),
+('linuxis', 'ct18', 'ai', 'Oi! Aqui é o Linus, consultor da Linuxis. Como posso ajudar seu negócio a crescer?', now()),
+('linuxis', 'ct18', 'contact', 'Fazemos sim! Gestão completa de redes sociais com calendário e relatórios. Posso te explicar?', now()),
+('linuxis', 'ct19', 'contact', 'Quanto custa uma consultoria de marketing?', now()),
+('linuxis', 'ct19', 'ai', 'Olá! Recebi sua mensagem. Posso te ajudar a atrair mais clientes?', now()),
+('linuxis', 'ct19', 'contact', 'A partir de um plano mensal com metas claras de leads. Posso enviar uma proposta hoje.', now()),
+('linuxis', 'ct20', 'contact', 'Vocês ajudam a aparecer no Google?', now()),
+('linuxis', 'ct20', 'ai', 'Oi! Já separei um diagnóstico rápido da sua presença digital para você.', now()),
+('linuxis', 'ct20', 'contact', 'Sim! Começamos com um diagnóstico gratuito da sua presença digital e do seu Google Meu Negócio.', now()),
+('linuxis', 'ct21', 'contact', 'Quero mais clientes no WhatsApp, como funciona?', now()),
+('linuxis', 'ct21', 'ai', 'Oi! Aqui é o Linus, consultor da Linuxis. Como posso ajudar seu negócio a crescer?', now()),
+('linuxis', 'ct21', 'contact', 'Nossa consultoria começa com um plano de 90 dias focado em leads e SEO. Quer que eu marque uma call?', now()),
+('linuxis', 'ct22', 'contact', 'Fazem gestão de redes sociais?', now()),
+('linuxis', 'ct22', 'ai', 'Olá! Recebi sua mensagem. Posso te ajudar a atrair mais clientes?', now()),
+('linuxis', 'ct22', 'contact', 'Fazemos sim! Gestão completa de redes sociais com calendário e relatórios. Posso te explicar?', now()),
+('linuxis', 'ct23', 'contact', 'Quanto custa uma consultoria de marketing?', now()),
+('linuxis', 'ct23', 'ai', 'Oi! Já separei um diagnóstico rápido da sua presença digital para você.', now()),
+('linuxis', 'ct23', 'contact', 'A partir de um plano mensal com metas claras de leads. Posso enviar uma proposta hoje.', now()),
+('linuxis', 'ct24', 'contact', 'Vocês ajudam a aparecer no Google?', now()),
+('linuxis', 'ct24', 'ai', 'Oi! Aqui é o Linus, consultor da Linuxis. Como posso ajudar seu negócio a crescer?', now()),
+('linuxis', 'ct24', 'contact', 'Sim! Começamos com um diagnóstico gratuito da sua presença digital e do seu Google Meu Negócio.', now()),
+('linuxis', 'ct25', 'contact', 'Quero mais clientes no WhatsApp, como funciona?', now()),
+('linuxis', 'ct25', 'ai', 'Olá! Recebi sua mensagem. Posso te ajudar a atrair mais clientes?', now()),
 ('linuxis', 'ct25', 'contact', 'Nossa consultoria começa com um plano de 90 dias focado em leads e SEO. Quer que eu marque uma call?', now())
 ) as v(organization_id, contact_id, author_role, body, created_at)
 where not exists (
@@ -152,7 +152,7 @@ select v.* from (values
 ('dourados', 'Retorno Limpeza 6 Meses', 'whatsapp', 15, 15, 7, 2, 'done', now()),
 ('vida', 'Check-up Anual', 'whatsapp', 15, 15, 7, 2, 'done', now()),
 ('autocenter', 'Revisão 6 Meses', 'whatsapp', 15, 15, 7, 2, 'done', now()),
-('linuxis', 'Aumento de Leads', 'whatsapp', 15, 15, 7, 2, 'done', now())
+('linuxis', 'Aumento de Leads', 'whatsapp', 15, 15, 7, 2, 'done', now()),
 ) as v(organization_id, campaign, channel, total, sent, replies, booked, status, created_at)
 where not exists (
   select 1 from public.campaign_runs c
