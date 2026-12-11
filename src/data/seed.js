@@ -213,12 +213,62 @@ export const NICHE_TEMPLATES = {
     assistant: 'Bia',
     tone: 'Direto, técnico e confiante',
   },
+  marketing: {
+    key: 'marketing',
+    label: 'Marketing Digital',
+    funnelTitles: ['Novo Lead (IA)', 'Qualificado (Diagnóstico)', 'Proposta Enviada', 'Cliente Ativo'],
+    funnelHints: ['Entrou pelo WhatsApp', 'Diagnóstico feito', 'Proposta no WhatsApp', 'Contrato ativo'],
+    services: ['Social Media', 'Tráfego Pago', 'SEO Local', 'Google Meu Negócio', 'Criação de Site', 'WhatsApp Marketing'],
+    campaigns: ['Aumento de Leads', 'SEO Local', 'Avaliações Google'],
+    fieldLabel: 'Serviço de interesse',
+    fieldOptions: ['Social Media', 'Tráfego Pago', 'SEO', 'Google Meu Negócio', 'Site', 'Consultoria'],
+    interestOptions: ['Mais leads para meu negócio', 'Aparecer no Google (SEO)', 'Mais avaliações 5 estrelas', 'Gestão de redes sociais', 'Tráfego pago (Meta/Google)', 'Criação de site'],
+    urgencyOptions: ['Alta — quer começar já', 'Média — este mês', 'Baixa — está pesquisando'],
+    summaries: [
+      'Perguntou como gerar mais leads pelo WhatsApp e pelo Google.',
+      'Quer melhorar o posicionamento do negócio no Google (SEO local).',
+      'Interessado em mais avaliações 5★ no Google Meu Negócio.',
+      'Pediu orçamento de tráfego pago para o mês que vem.',
+      'Quer gestão de redes sociais para a empresa.',
+      'Precisa de site novo e mais presença digital.',
+      'Dúvida sobre como atrair clientes na região.',
+      'Indicado por outro cliente, quer diagnóstico gratuito.',
+    ],
+    aiOpeners: [
+      'Oi! Aqui é o Linus, consultor da Linuxis. Como posso ajudar seu negócio a crescer?',
+      'Olá! Recebi sua mensagem. Posso te ajudar a atrair mais clientes?',
+      'Oi! Já separei um diagnóstico rápido da sua presença digital para você.',
+    ],
+    contactOpeners: [
+      'Vocês ajudam a aparecer no Google?',
+      'Quero mais clientes no WhatsApp, como funciona?',
+      'Fazem gestão de redes sociais?',
+      'Quanto custa uma consultoria de marketing?',
+    ],
+    aiReplies: [
+      'Sim! Começamos com um diagnóstico gratuito da sua presença digital e do seu Google Meu Negócio.',
+      'Nossa consultoria começa com um plano de 90 dias focado em leads e SEO. Quer que eu marque uma call?',
+      'Fazemos sim! Gestão completa de redes sociais com calendário e relatórios. Posso te explicar?',
+      'A partir de um plano mensal com metas claras de leads. Posso enviar uma proposta hoje.',
+    ],
+    insightHeadline: 'Diagnóstico gratuito gerou 24 novos orçamentos de marketing nesta semana.',
+    insightBullets: [
+      'Leads via WhatsApp respondidos em menos de 1 minuto pela IA.',
+      'Clientes com SEO local ativo subiram 3 posições no Google.',
+      'Campanha de avaliações 5★ cresceu 31% entre os clientes ativos.',
+    ],
+    aiMessage: 'Olá, {nome}! Tudo bem? Seu negócio tem potencial para mais clientes. Que tal um diagnóstico gratuito de presença digital? Posso já reservar um horário para você.',
+    knowledge: 'A Linuxis é uma agência de marketing digital para negócios locais.\nServiços: social media, tráfego pago (Meta e Google), SEO local, otimização de Google Meu Negócio, criação de sites e WhatsApp marketing.\nComo ajuda: atrai mais leads pelo WhatsApp e Google, posiciona o negócio nas buscas locais e aumenta as avaliações 5★ no Google Meu Negócio.\nAtendimento: segunda a sexta, 8h às 18h.\nWhatsApp: (67) 99981-2204.',
+    assistant: 'Linus',
+    tone: 'Consultivo, claro e orientado a resultados',
+  },
 }
 
 const KPI_VALUES = {
   odontologia: [142, 47, 19, 24, '4.9'],
   clinica: [118, 63, 22, 31, '4.8'],
   oficina: [96, 38, 14, 17, '4.7'],
+  marketing: [84, 23, 12, 18, '4.9'],
 }
 
 const ACCOUNT_DEFS = [
@@ -245,6 +295,14 @@ const ACCOUNT_DEFS = [
     nicheKey: 'oficina',
     brand: '#EA580C',
     offset: 12,
+  },
+  {
+    id: 'linuxis',
+    name: 'Linuxis',
+    short: 'LX',
+    nicheKey: 'marketing',
+    brand: '#7C3AED',
+    offset: 18,
   },
 ]
 
@@ -303,7 +361,7 @@ function makeAccount(def) {
     aiEnabled: true,
     kpis: [
       { key: 'leads', label: 'Leads atendidos pela IA', value: k[0], sub: '+38 fora do horário', icon: 'Bot', trend: '+18,2%' },
-      { key: 'appts', label: def.nicheKey === 'oficina' ? 'Orçamentos gerados' : 'Agendamentos gerados', value: k[1], sub: def.nicheKey === 'oficina' ? 'Aguardando aprovação' : 'Confirmados', icon: 'CalendarCheck', trend: '+12,5%' },
+      { key: 'appts', label: def.nicheKey === 'oficina' ? 'Orçamentos gerados' : def.nicheKey === 'marketing' ? 'Propostas fechadas' : 'Agendamentos gerados', value: k[1], sub: def.nicheKey === 'oficina' ? 'Aguardando aprovação' : def.nicheKey === 'marketing' ? 'Em negociação' : 'Confirmados', icon: 'CalendarCheck', trend: '+12,5%' },
       { key: 'react', label: 'Clientes reativados', value: k[2], sub: 'Campanhas ativas', icon: 'RefreshCw', trend: '+9,8%' },
       { key: 'reviews', label: 'Novas avaliações Google', value: k[3], sub: `Nota ${k[4]} ★`, icon: 'Star', trend: '+6,4%' },
     ],
