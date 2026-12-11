@@ -399,6 +399,24 @@ function selectAccount(id) {
   state.selectedContactId = activeAccount.value.contacts[0]?.id || null
   state.proposal = ''
   state.accountMenuOpen = false
+
+  // Garante que a conta use o template/assistente correto com base no template atual,
+  // mesmo quando os dados vieram do Supabase (que podem estar desatualizados).
+  const acc = activeAccount.value
+  const templateKey = acc.settings?.template || acc.nicheKey
+  const t = NICHE_TEMPLATES[templateKey]
+  // Força a conta Linuxis a usar o template marketing (assistente Linus)
+  const isLinuxis = acc.id === 'linuxis' || acc.name === 'Linuxis'
+  const desiredTemplate = isLinuxis ? 'marketing' : templateKey
+  const def = NICHE_TEMPLATES[desiredTemplate]
+  if (def) {
+    acc.settings.template = desiredTemplate
+    acc.settings.knowledge = def.knowledge
+    acc.settings.assistant = def.assistant
+    acc.settings.tone = def.tone
+    acc.niche = def.label
+  }
+
   toast(`Agora você está em ${activeAccount.value.name}`)
 }
 
