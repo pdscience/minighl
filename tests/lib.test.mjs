@@ -8,12 +8,12 @@ test('normalizePhone adiciona o código do Brasil e remove formatação', () => 
   assert.equal(normalizePhone('(67) 99981-2204'), '5567999812204')
 })
 
-test('phoneTarget preserva JID do WhatsApp LID (não vira só dígitos)', () => {
-  assert.equal(phoneTarget('247326195101710@lid'), '247326195101710@lid')
-})
-
 test('phoneTarget preserva JID telefônico (@s.whatsapp.net)', () => {
   assert.equal(phoneTarget('556196911526@s.whatsapp.net'), '556196911526@s.whatsapp.net')
+})
+
+test('phoneTarget converte JID LID para dígitos com DDI (envio)', () => {
+  assert.equal(phoneTarget('247326195101710@lid'), '247326195101710')
 })
 
 test('phoneTarget normaliza telefone comum (sem @)', () => {

@@ -404,11 +404,19 @@ async function mergedMessages(since) {
 }
 
 async function sendViaEvolution(phone, text) {
-  // Preserva JID do WhatsApp (ex.: "247326195101710@lid") para contatos LID;
-  // para números comuns, normaliza com DDI.
-  const number = String(phone || '').trim().includes('@')
-    ? String(phone || '').trim()
-    : normalizePhone(phone)
+  // JID LID ("247326195101710@lid") não é um número de telefone válido para
+  // envio — a Evolution não consegue entregar a ele. Extrai os dígitos antes
+  // do "@" e normaliza com DDI. JID telefônico comum (@s.whatsapp.net) é
+  // preservado; números comuns são normalizados com DDI.
+  const raw = String(phone || '').trim()
+  let number
+  if (raw.includes('@')) {
+    const beforeAt = raw.split('@')[0]
+    if (beforeAt.includes('lid')) number = normalizePhone(beforeAt)
+    else number = raw
+  } else {
+    number = normalizePhone(phone)
+  }
   if (!number) throw new Error('Telefone inválido')
   const payload = await evoFetch(`/message/sendText/${encodeURIComponent(EVO.instance)}`, {
     method: 'POST',

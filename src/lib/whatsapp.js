@@ -43,13 +43,21 @@ export function normalizePhone(phone) {
   return digits
 }
 
-// Destino de envio: preserva JID do WhatsApp (ex.: "247326195101710@lid" ou
-// "556196911526@s.whatsapp.net") para contatos LID/telefônicos; para números
-// comuns, normaliza para dígitos com DDI.
+// Destino de envio: preserva JID do WhatsApp (ex.: "556196911526@s.whatsapp.net")
+// para contatos telefônicos normais; para números comuns, normaliza para dígitos
+// com DDI. Um JID LID ("247326195101710@lid") não é um número de telefone
+// válido para envio — a Evolution não consegue entregar a ele. Nesse caso,
+// extrai os dígitos antes do "@" e normaliza com DDI.
 export function phoneTarget(phone) {
   const raw = String(phone || '').trim()
   if (!raw) return ''
-  if (raw.includes('@')) return raw
+  if (raw.includes('@')) {
+    // JID LID: "247326195101710@lid" -> extrai os dígitos antes do "@"
+    const beforeAt = raw.split('@')[0]
+    if (raw.includes('@lid')) return normalizePhone(beforeAt)
+    // JID telefônico comum (@s.whatsapp.net): preserva como está
+    return raw
+  }
   return normalizePhone(raw)
 }
 
