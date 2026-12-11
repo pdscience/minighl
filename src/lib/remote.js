@@ -82,6 +82,17 @@ export function removeContactFromAccount(account, contactId) {
   return copy
 }
 
+// Resolve o telefone de um contato ao ingerir mensagem entrante.
+// Se a mensagem traz um JID (@lid / @s.whatsapp.net) e o contato existente
+// só tem dígitos (salvo antes do suporte a LID), atualiza para o JID —
+// caso contrário o envio de resposta falha (Evolution rejeita LID só-dígitos).
+export function resolveInboundPhone(existingPhone, inboundPhone) {
+  const inbound = String(inboundPhone || '').trim()
+  const existing = String(existingPhone || '').trim()
+  if (inbound.includes('@') && !existing.includes('@')) return inbound
+  return existing || inbound
+}
+
 export function ensureAccountData(account) {
   const copy = { ...account }
 

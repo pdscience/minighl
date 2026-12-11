@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeAccount, buildOrganizationRows, mergeRemoteAccounts, removeContactFromAccount } from '../src/lib/remote.js'
+import { sanitizeAccount, buildOrganizationRows, mergeRemoteAccounts, removeContactFromAccount, resolveInboundPhone } from '../src/lib/remote.js'
 
 const now = '2026-11-30T12:00:00.000Z'
 const accounts = [
@@ -80,4 +80,24 @@ test('removeContactFromAccount mantém conta quando id não existe', () => {
   const account = { id: 'dourados', contacts: [{ id: 'c1' }] }
   const result = removeContactFromAccount(account, 'inexistente')
   assert.equal(result.contacts.length, 1)
+})
+
+test('resolveInboundPhone atualiza contato existente de dígitos para JID LID', () => {
+  const result = resolveInboundPhone('247326195101710', '247326195101710@lid')
+  assert.equal(result, '247326195101710@lid')
+})
+
+test('resolveInboundPhone preserva JID quando contato já tem JID', () => {
+  const result = resolveInboundPhone('247326195101710@lid', '247326195101710@lid')
+  assert.equal(result, '247326195101710@lid')
+})
+
+test('resolveInboundPhone usa o número entrante para contato novo', () => {
+  const result = resolveInboundPhone('', '247326195101710@lid')
+  assert.equal(result, '247326195101710@lid')
+})
+
+test('resolveInboundPhone mantém telefone comum quando sem JID', () => {
+  const result = resolveInboundPhone('(67) 99981-2204', '(67) 99981-2204')
+  assert.equal(result, '(67) 99981-2204')
 })

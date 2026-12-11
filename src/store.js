@@ -38,6 +38,7 @@ import {
   insertMessage,
   insertTemplate,
   mergeRemoteAccounts,
+  resolveInboundPhone,
 } from './lib/remote.js'
 
 const STORAGE_KEY = 'mini-ghl-state-v1'
@@ -837,6 +838,10 @@ async function ingestInbound(msg) {
     account.contacts.unshift(contact)
     toast(`Novo contato via WhatsApp: ${contact.name}`, 'ai')
   }
+  // Se a mensagem traz um JID LID e o contato existente só tem dígitos
+  // (salvo antes do suporte a LID), atualiza para o JID — senão a resposta
+  // não chega (Evolution rejeita LID só-dígitos).
+  contact.phone = resolveInboundPhone(contact.phone, msg.phone)
   contact.messages.push({ from: 'contact', text: msg.text, time: nowTime() })
   contact.unread = (contact.unread || 0) + 1
   useStore().notifyNewMessage(contact.name, msg.text)
