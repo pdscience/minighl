@@ -403,8 +403,8 @@ function selectAccount(id) {
   // Garante que a conta use o template/assistente correto com base no template atual,
   // mesmo quando os dados vieram do Supabase (que podem estar desatualizados).
   const acc = activeAccount.value
-  const templateKey = acc.settings?.template || acc.nicheKey
-  const t = NICHE_TEMPLATES[templateKey]
+  acc.settings = acc.settings || {}
+  const templateKey = acc.settings.template || acc.nicheKey
   // Força a conta Linuxis a usar o template marketing (assistente Linus)
   const isLinuxis = acc.id === 'linuxis' || acc.name === 'Linuxis'
   const desiredTemplate = isLinuxis ? 'marketing' : templateKey
