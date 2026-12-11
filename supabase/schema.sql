@@ -110,7 +110,8 @@ insert into public.organizations (id, name, slug, niche, brand_color, data)
 values
   ('dourados', 'Dourados Odontologia', 'dourados-odontologia', 'Odontologia', '#0D9488', '{}'::jsonb),
   ('vida', 'Clínica Vida & Saúde', 'clinica-vida-saude', 'Clínica Médica', '#2563EB', '{}'::jsonb),
-  ('autocenter', 'AutoCenter Express', 'autocenter-express', 'Oficina Mecânica', '#EA580C', '{}'::jsonb)
+  ('autocenter', 'AutoCenter Express', 'autocenter-express', 'Oficina Mecânica', '#EA580C', '{}'::jsonb),
+  ('linuxis', 'Linuxis', 'linuxis-marketing', 'Marketing Digital', '#7C3AED', '{}'::jsonb)
 on conflict (id) do nothing;
 
 create or replace function public.claim_demo_accounts()
@@ -126,7 +127,7 @@ begin
   insert into public.memberships (organization_id, user_id, role)
   select id, auth.uid(), 'admin'
   from public.organizations
-  where id in ('dourados', 'vida', 'autocenter')
+  where id in ('dourados', 'vida', 'autocenter', 'linuxis')
   on conflict do nothing;
 end;
 $$;
