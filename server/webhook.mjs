@@ -252,7 +252,11 @@ function push(raw) {
   messages.push({
     id,
     name: raw.name || 'Contato WhatsApp',
-    phone: String(raw.phone || '').replace(/\D/g, ''),
+    // Preserva JID completo (ex.: "247326195101710@lid") para contatos LID;
+    // sem JID, mantém apenas os dígitos do telefone.
+    phone: String(raw.phone || '').includes('@')
+      ? String(raw.phone || '').trim()
+      : String(raw.phone || '').replace(/\D/g, ''),
     text,
     timestamp: Number(raw.timestamp || Date.now()),
     fromMe: false,
@@ -272,7 +276,7 @@ function parseEvolution(body) {
     push({
       id: key.id || item?.id || item?.key?.id,
       name: item?.pushName || body?.pushName || remote.split('@')[0],
-      phone: remote.split('@')[0],
+      phone: remote,
       text: textOf(item?.message || item),
       timestamp: secondsToMs(item?.messageTimestamp || body?.messageTimestamp),
       fromMe: Boolean(key.fromMe || item?.fromMe),
@@ -372,7 +376,7 @@ async function evolutionMessages() {
         parsed.push({
           id: key.id || record?.id || `${record?.messageTimestamp}-${remote}`,
           name: record?.pushName || remote.split('@')[0],
-          phone: remote.split('@')[0],
+          phone: remote,
           text,
           timestamp: secondsToMs(record?.messageTimestamp || record?.timestamp),
           fromMe: Boolean(key.fromMe || record?.fromMe),
@@ -400,7 +404,11 @@ async function mergedMessages(since) {
 }
 
 async function sendViaEvolution(phone, text) {
-  const number = normalizePhone(phone)
+  // Preserva JID do WhatsApp (ex.: "247326195101710@lid") para contatos LID;
+  // para números comuns, normaliza com DDI.
+  const number = String(phone || '').trim().includes('@')
+    ? String(phone || '').trim()
+    : normalizePhone(phone)
   if (!number) throw new Error('Telefone inválido')
   const payload = await evoFetch(`/message/sendText/${encodeURIComponent(EVO.instance)}`, {
     method: 'POST',

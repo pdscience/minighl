@@ -43,6 +43,16 @@ export function normalizePhone(phone) {
   return digits
 }
 
+// Destino de envio: preserva JID do WhatsApp (ex.: "247326195101710@lid" ou
+// "556196911526@s.whatsapp.net") para contatos LID/telefônicos; para números
+// comuns, normaliza para dígitos com DDI.
+export function phoneTarget(phone) {
+  const raw = String(phone || '').trim()
+  if (!raw) return ''
+  if (raw.includes('@')) return raw
+  return normalizePhone(raw)
+}
+
 async function parseResponse(response) {
   const text = await response.text()
   try {
@@ -80,7 +90,7 @@ async function evolutionRequest(path, { method = 'GET', body } = {}) {
 export async function sendText(phone, text, options = {}) {
   const c = getWhatsAppConfig()
   if (!isWhatsAppConfigured()) return { ok: false, reason: 'not-configured' }
-  const number = normalizePhone(phone)
+  const number = phoneTarget(phone)
   const body = String(text || '').trim()
   if (!number || !body) return { ok: false, reason: 'invalid-input' }
   const instance = options.instance || c.instance
@@ -152,7 +162,7 @@ function fileToBase64(file) {
 export async function sendMedia(phone, file, caption = '') {
   const c = getWhatsAppConfig()
   if (!isWhatsAppConfigured()) return { ok: false, reason: 'not-configured' }
-  const number = normalizePhone(phone)
+  const number = phoneTarget(phone)
   if (!number || !file) return { ok: false, reason: 'invalid-input' }
 
   try {

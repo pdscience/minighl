@@ -1,11 +1,27 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizePhone, isWhatsAppConfigured } from '../src/lib/whatsapp.js'
+import { normalizePhone, isWhatsAppConfigured, phoneTarget } from '../src/lib/whatsapp.js'
 import { maskSecret, getIntegrations, getIntegrationSnapshot, mergeSavedConfig } from '../src/lib/config.js'
 import { modelFor } from '../src/lib/ai.js'
 
 test('normalizePhone adiciona o código do Brasil e remove formatação', () => {
   assert.equal(normalizePhone('(67) 99981-2204'), '5567999812204')
+})
+
+test('phoneTarget preserva JID do WhatsApp LID (não vira só dígitos)', () => {
+  assert.equal(phoneTarget('247326195101710@lid'), '247326195101710@lid')
+})
+
+test('phoneTarget preserva JID telefônico (@s.whatsapp.net)', () => {
+  assert.equal(phoneTarget('556196911526@s.whatsapp.net'), '556196911526@s.whatsapp.net')
+})
+
+test('phoneTarget normaliza telefone comum (sem @)', () => {
+  assert.equal(phoneTarget('(67) 99981-2204'), '5567999812204')
+})
+
+test('phoneTarget retorna vazio para entrada vazia', () => {
+  assert.equal(phoneTarget(''), '')
 })
 
 test('maskSecret esconde o meio de chaves longas', () => {
