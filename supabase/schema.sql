@@ -457,10 +457,33 @@ grant select, insert, update, delete on public.campaign_contacts to authenticate
 grant select, insert, update, delete on public.campaign_logs to authenticated;
 grant select, insert, update, delete on public.campaign_opt_out to authenticated;
 
-/* Acesso de equipes derivado de memberships (nome usado pelo front) */
-create or replace view public.user_organization_access as
-  select m.organization_id, m.user_id, m.role, m.created_at
-  from public.memberships m;
+/* Acesso de equipes derivado de memberships (nome usado pelo front).
+   Em bancos onde já existe como TABELA, mantém a tabela e só completa
+   as colunas; caso contrário, cria/atualiza como VIEW sobre memberships. */
+do $$
+declare
+  kind "char";
+begin
+  select c.relkind into kind
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relname = 'user_organization_access';
+
+  if kind is null then
+    execute $v$create view public.user_organization_access as
+      select m.organization_id, m.user_id, m.role, m.created_at
+      from public.memberships m$v$;
+  elsif kind = 'v' then
+    execute $v$create or replace view public.user_organization_access as
+      select m.organization_id, m.user_id, m.role, m.created_at
+      from public.memberships m$v$;
+  else
+    execute 'alter table public.user_organization_access add column if not exists organization_id text';
+    execute 'alter table public.user_organization_access add column if not exists user_id uuid';
+    execute 'alter table public.user_organization_access add column if not exists role text not null default ''atendente''';
+    execute 'alter table public.user_organization_access add column if not exists created_at timestamptz not null default now()';
+  end if;
+end $$;
 
 create or replace function public.user_organization_access_insert()
 returns trigger
@@ -474,10 +497,19 @@ begin
 end;
 $$;
 
-drop trigger if exists user_organization_access_insert_trg on public.user_organization_access;
-create trigger user_organization_access_insert_trg
-  instead of insert on public.user_organization_access
-  for each row execute procedure public.user_organization_access_insert();
+do $$
+declare
+  kind "char";
+begin
+  select c.relkind into kind
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relname = 'user_organization_access';
+  if kind = 'v' then
+    execute 'drop trigger if exists user_organization_access_insert_trg on public.user_organization_access';
+    execute 'create trigger user_organization_access_insert_trg instead of insert on public.user_organization_access for each row execute procedure public.user_organization_access_insert()';
+  end if;
+end $$;
 
 create or replace function public.user_organization_access_delete()
 returns trigger
@@ -490,9 +522,18 @@ begin
 end;
 $$;
 
-drop trigger if exists user_organization_access_delete_trg on public.user_organization_access;
-create trigger user_organization_access_delete_trg
-  instead of delete on public.user_organization_access
-  for each row execute procedure public.user_organization_access_delete();
+do $$
+declare
+  kind "char";
+begin
+  select c.relkind into kind
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relname = 'user_organization_access';
+  if kind = 'v' then
+    execute 'drop trigger if exists user_organization_access_delete_trg on public.user_organization_access';
+    execute 'create trigger user_organization_access_delete_trg instead of delete on public.user_organization_access for each row execute procedure public.user_organization_access_delete()';
+  end if;
+end $$;
 
 grant select, insert, delete on public.user_organization_access to authenticated;
