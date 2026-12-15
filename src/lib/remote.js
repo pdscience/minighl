@@ -22,8 +22,41 @@ export function mergeRemoteAccounts(localAccounts, remoteRows, orgRoles, activeA
       const local = byId.get(row.id)
       if (local) {
         accounts.push(local)
-        emptyIds.push(row.id)
+      } else {
+        // Empresa recém-cadastrada no Supabase (data vazio) e sem conta local:
+        // cria a conta a partir da linha da organização em vez de descartá-la.
+        const brand = row.brand_color || '#f99c00'
+        accounts.push(ensureAccountData({
+          id: row.id,
+          name: row.name || row.id,
+          niche: row.niche || 'Odontologia',
+          brand,
+          short: row.name ? row.name.split(' ').map((n) => n[0]).slice(0, 2).join('') : '',
+          settings: {
+            template: 'odontologia',
+            assistant: 'Assistente',
+            knowledge: '',
+            tone: 'Profissional, empático e direto',
+            brand,
+          },
+          contacts: [],
+          funnel: [
+            { id: 's0', title: 'Novo Lead (IA)', hint: 'Entrou pelo WhatsApp', cards: [] },
+            { id: 's1', title: 'Qualificado (Secretária)', hint: 'Dados confirmados', cards: [] },
+            { id: 's2', title: 'Agendado', hint: 'Horário reservado', cards: [] },
+            { id: 's3', title: 'Concluído (Pós-Venda)', hint: 'Pós-atendimento', cards: [] },
+          ],
+          reactivation: {
+            fileName: '', campaign: '', message: '',
+            sent: 0, replies: 0, booked: 0, progress: 0, running: false,
+          },
+          google: {},
+          insights: { headline: '', bullets: [] },
+          opportunities: [],
+          kpis: [],
+        }))
       }
+      emptyIds.push(row.id)
       continue
     }
     const normalized = ensureAccountData({ ...remote, id: row.id, name: row.name || remote.name })
