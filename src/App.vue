@@ -19,7 +19,7 @@ import CampaignsView from './views/CampaignsView.vue'
 import LoginView from './views/LoginView.vue'
 
 const { state, setView } = useStore()
-const mustLogin = computed(() => isSupabaseConfigured && !state.auth.loading && !state.auth.session && !state.auth.demo)
+const mustLogin = computed(() => isSupabaseConfigured && !state.auth.loading && !state.auth.session)
 
 const views = {
   dashboard: DashboardView,
@@ -56,7 +56,7 @@ const nav = [
   <div v-else class="app-bg min-h-screen">
     <Topbar />
     <Sidebar />
-    <main class="lg:pl-[258px]">
+    <main :class="state.sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-[258px]'">
       <component :is="currentView" :key="state.activeAccountId + '-' + state.activeView" />
     </main>
 

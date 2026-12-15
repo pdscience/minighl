@@ -164,7 +164,7 @@ function formatDate(iso) {
         :disabled="creating"
         @click="tab = 'nova'"
       >
-        <component :is="creating ? Loader2 : MessageSquare" :size="14" :class="creating && 'animate-spin'" />
+        <component :is="creating ? Loader2 : MessagesSquare" :size="14" :class="creating && 'animate-spin'" />
         {{ creating ? 'Criando...' : 'Nova campanha' }}
       </button>
     </div>
@@ -255,7 +255,7 @@ function formatDate(iso) {
           </button>
           <button
             class="btn-brand !py-2 !text-[11px]"
-            :disabled="creating || !campaignName.value.trim() || !campaignMessage.value.trim() || selectedContactIds.size === 0"
+            :disabled="creating || !campaignName.trim() || !campaignMessage.trim() || selectedContactIds.size === 0"
             @click="saveCampaign"
           >
             <component :is="creating ? Loader2 : Target" :size="14" :class="creating && 'animate-spin'" />
@@ -276,7 +276,7 @@ function formatDate(iso) {
 
         <template v-else-if="!state.campaigns.list.length">
           <div class="p-10 text-center text-slate-400">
-            <MessageSquare size="32" opacity="30" />
+            <MessagesSquare size="32" opacity="30" />
             <p class="mt-2 text-[12px]">Nenhuma campanha criada ainda.</p>
             <button class="btn-brand mt-3 !py-1 !text-[11px]" @click="tab = 'nova'">
               Criar primeira campanha

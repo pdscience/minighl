@@ -1,5 +1,5 @@
 import { computed, reactive, watch } from 'vue'
-import { createSeedAccounts, NICHE_TEMPLATES } from './data/seed.js'
+import { NICHE_TEMPLATES } from './data/seed.js'
 import { supabase, isSupabaseConfigured } from './lib/supabase.js'
 import {
   getIntegrationSnapshot, updateIntegrations, resetIntegrations, onIntegrationsChange,
@@ -43,12 +43,21 @@ import {
 
 const STORAGE_KEY = 'mini-ghl-state-v1'
 
+// Contas de demonstração do seed (removidas do código). Se o estado salvo contiver
+// apenas essas contas de demonstração, o estado é descartado para iniciar limpo.
+const DEMO_ACCOUNT_IDS = new Set(['dourados', 'vida', 'autocenter', 'linuxis'])
+
+function isOnlyDemoAccounts(accounts) {
+  return Array.isArray(accounts) && accounts.length > 0 && accounts.every((a) => DEMO_ACCOUNT_IDS.has(a.id))
+}
+
 function restore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const data = JSON.parse(raw)
     if (!Array.isArray(data.accounts) || !data.accounts.length) return null
+    if (isOnlyDemoAccounts(data.accounts)) return null
     data.accounts.forEach((a) => {
       if (a.reactivation) a.reactivation.running = false
     })
@@ -61,11 +70,12 @@ function restore() {
 const saved = restore()
 
 const state = reactive({
-  accounts: saved?.accounts || createSeedAccounts(),
-  activeAccountId: saved?.activeAccountId || 'dourados',
+  accounts: saved?.accounts || [],
+  activeAccountId: saved?.activeAccountId || '',
   activeView: 'dashboard',
   theme: getInitialTheme(),
   sidebarOpen: false,
+  sidebarCollapsed: false,
   accountMenuOpen: false,
   toasts: [],
   selectedContactId: null,
@@ -135,14 +145,25 @@ const EMPTY_ACCOUNT = {
   id: '',
   name: '',
   niche: '',
-  brand: '#0D9488',
+  brand: '#f99c00',
   short: 'MG',
   aiEnabled: true,
   contacts: [],
   funnel: [],
   data: { settings: {} },
+  settings: { assistant: '', knowledge: '', tone: '', template: '', brand: '#f99c00' },
   google: {},
-  reactivation: {},
+  reactivation: {
+    fileName: '',
+    campaign: '',
+    message: '',
+    sent: 0,
+    replies: 0,
+    booked: 0,
+    progress: 0,
+    running: false,
+  },
+  insights: { headline: '', bullets: [] },
   opportunities: [],
   kpis: [],
 }
@@ -154,7 +175,7 @@ const activeAccount = computed(() => {
   if (first) return first
   return { ...EMPTY_ACCOUNT }
 })
-const brand = computed(() => activeAccount.value?.settings?.brand || activeAccount.value?.brand || '#0D9488')
+const brand = computed(() => activeAccount.value?.settings?.brand || activeAccount.value?.brand || '#f99c00')
 const selectedContact = computed(() =>
   activeAccount.value?.contacts.find((c) => c.id === state.selectedContactId) || activeAccount.value?.contacts[0],
 )
@@ -297,15 +318,6 @@ async function persistRemote() {
   }, 700)
 }
 
-async function claimAccounts() {
-  if (!supabase || !state.auth.session) return
-  try {
-    await supabase.rpc('claim_demo_accounts')
-  } catch {
-    state.auth.error = 'Execute supabase/schema.sql no SQL Editor para ativar o backend.'
-  }
-}
-
 async function signIn(email, password) {
   if (!supabase) return
   state.auth.loading = true
@@ -355,7 +367,6 @@ async function initAuth() {
   state.auth.user = session?.user || null
   state.auth.loading = false
   if (session) {
-    await claimAccounts()
     await loadRemote(session)
   }
   supabase.auth.onAuthStateChange(async (_event, next) => {
@@ -363,7 +374,6 @@ async function initAuth() {
     state.auth.user = next?.user || null
     state.auth.loading = false
     if (next) {
-      await claimAccounts()
       await loadRemote(next)
     } else {
       state.auth.ready = false
@@ -597,16 +607,6 @@ function copyProposal() {
   )
 }
 
-function loadSampleList() {
-  const a = activeAccount.value
-  a.reactivation.fileName = 'clientes-inativos-exemplo.csv'
-  a.reactivation.sent = 0
-  a.reactivation.replies = 0
-  a.reactivation.booked = 0
-  a.reactivation.progress = 0
-  toast('15 clientes inativos carregados com sucesso')
-}
-
 function startReactivation() {
   const a = activeAccount.value
   const r = a.reactivation
@@ -830,7 +830,7 @@ function buildInboundContact(msg, account) {
     name: msg.name || 'Contato WhatsApp',
     phone: msg.phone || '',
     status: 'ai',
-    color: account.settings.brand || '#0D9488',
+    color: account.settings.brand || '#f99c00',
     unread: 1,
     messages: [],
     lead: {
@@ -1000,7 +1000,6 @@ export function useStore() {
     handBackToAI,
     generateProposal,
     copyProposal,
-    loadSampleList,
     startReactivation,
     applyTemplate,
     saveSettings,
@@ -1015,6 +1014,7 @@ export function useStore() {
     testAIConnection,
     startInboxPolling,
     stopInboxPolling,
+    isCampaignsConfigured,
     signIn,
     signUp,
     signOut,
@@ -1702,7 +1702,6 @@ export function useStore() {
       return result
     },
 
-    enterDemo: () => { state.auth.demo = true },
     backendStatus: computed(() => ({
       supabase: isSupabaseConfigured,
       ai: isAIConfigured(),

@@ -25,7 +25,7 @@ const orgRows = computed(() =>
       id: account.id,
       name: account.name,
       niche: account.niche || '',
-      brand: account.brand || '#0D9488',
+      brand: account.brand || '#f99c00',
       role: state.auth.orgRoles?.[account.id] || 'atendente',
       ...metrics,
     }

@@ -219,6 +219,7 @@ async function processCampaign(campaign) {
   if (await isOptedOut(campaign.organization_id, contact.phone)) {
     await update('campaign_contacts', contact.id, { status: 'skipped', error: 'opt_out' })
     await insert('campaign_logs', {
+      organization_id: campaign.organization_id,
       campaign_id: campaign.id,
       contact_id: contact.contact_id,
       phone: contact.phone,
@@ -232,6 +233,7 @@ async function processCampaign(campaign) {
   if (!message.trim()) {
     await update('campaign_contacts', contact.id, { status: 'failed', error: 'mensagem vazia' })
     await insert('campaign_logs', {
+      organization_id: campaign.organization_id,
       campaign_id: campaign.id,
       contact_id: contact.contact_id,
       phone: contact.phone,
@@ -289,6 +291,7 @@ async function processCampaign(campaign) {
     })
     await update('campaigns', campaign.id, { last_send_at: nowIso() })
     await insert('campaign_logs', {
+      organization_id: campaign.organization_id,
       campaign_id: campaign.id,
       contact_id: contact.contact_id,
       phone: contact.phone,
@@ -302,6 +305,7 @@ async function processCampaign(campaign) {
       error: result.error,
     })
     await insert('campaign_logs', {
+      organization_id: campaign.organization_id,
       campaign_id: campaign.id,
       contact_id: contact.contact_id,
       phone: contact.phone,
@@ -350,18 +354,6 @@ function orgFrom(url) {
   return String(url.searchParams.get('org') || '').trim()
 }
 
-function requiresSupabase(res) {
-  if (!supabaseReady()) {
-    res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' })
-    res.end(JSON.stringify({
-      ok: false,
-      error: 'Supabase não configurado no bridge. Defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no .env.server.',
-    }))
-    return false
-  }
-  return true
-}
-
 export async function handleCampaignsRequest(req, res, url, helpers = {}) {
   if (!url.pathname.startsWith('/campaigns')) return false
 
@@ -380,7 +372,6 @@ export async function handleCampaignsRequest(req, res, url, helpers = {}) {
 
   // List campaigns
   if (url.pathname === '/campaigns' && req.method === 'GET') {
-    if (!requiresSupabase(res)) return true
     const org = orgFrom(url)
     if (!org) {
       json(res, 400, { ok: false, error: 'org é obrigatório' })
@@ -400,7 +391,6 @@ export async function handleCampaignsRequest(req, res, url, helpers = {}) {
 
   // Create campaign
   if (url.pathname === '/campaigns' && req.method === 'POST') {
-    if (!requiresSupabase(res)) return true
     try {
       const body = await readJsonBody()
       const org = String(body.organization_id || '').trim()
@@ -441,7 +431,6 @@ export async function handleCampaignsRequest(req, res, url, helpers = {}) {
 
   // Update campaign (patch status or fields)
   if (url.pathname.match(/^\/campaigns\/[^/]+$/) && req.method === 'PATCH') {
-    if (!requiresSupabase(res)) return true
     try {
       const id = url.pathname.split('/')[2]
       const body = await readJsonBody()
@@ -464,7 +453,6 @@ export async function handleCampaignsRequest(req, res, url, helpers = {}) {
 
   // Campaign contacts
   if (url.pathname.match(/^\/campaigns\/[^/]+\/contacts$/) && req.method === 'GET') {
-    if (!requiresSupabase(res)) return true
     try {
       const id = url.pathname.split('/')[2]
       const rows = await select('campaign_contacts', {
@@ -480,7 +468,6 @@ export async function handleCampaignsRequest(req, res, url, helpers = {}) {
 
   // Campaign logs
   if (url.pathname.match(/^\/campaigns\/[^/]+\/logs$/) && req.method === 'GET') {
-    if (!requiresSupabase(res)) return true
     try {
       const id = url.pathname.split('/')[2]
       const rows = await select('campaign_logs', {
@@ -505,7 +492,6 @@ export async function handleCampaignsRequest(req, res, url, helpers = {}) {
 
   // Pause/resume/cancel via POST action
   if (url.pathname.match(/^\/campaigns\/[^/]+\/(pause|resume|cancel)$/) && req.method === 'POST') {
-    if (!requiresSupabase(res)) return true
     try {
       const id = url.pathname.split('/')[2]
       const action = url.pathname.split('/')[3]

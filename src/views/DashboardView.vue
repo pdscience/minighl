@@ -168,15 +168,15 @@ function openConversation(id) {
           </div>
         </div>
         <div class="p-5">
-          <p class="text-[14px] font-semibold leading-relaxed text-slate-800">{{ activeAccount.insights.headline }}</p>
+          <p class="text-[14px] font-semibold leading-relaxed text-slate-800">{{ activeAccount.insights?.headline }}</p>
           <div class="mt-4 space-y-3">
-            <div v-for="(b, i) in activeAccount.insights.bullets" :key="i" class="flex gap-3 rounded-xl bg-slate-50 p-3">
+            <div v-for="(b, i) in activeAccount.insights?.bullets || []" :key="i" class="flex gap-3 rounded-xl bg-slate-50 p-3">
               <span class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white" :style="{ background: 'var(--brand)' }">{{ i + 1 }}</span>
               <p class="text-[12px] leading-relaxed text-slate-600">{{ b }}</p>
             </div>
           </div>
           <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-            <span class="flex items-center gap-1.5 text-[11px] font-medium text-slate-400"><Bot :size="13" /> Gerado por {{ activeAccount.settings.assistant }}</span>
+            <span class="flex items-center gap-1.5 text-[11px] font-medium text-slate-400"><Bot :size="13" /> Gerado por {{ activeAccount.settings?.assistant }}</span>
             <button class="flex items-center gap-1 text-[11px] font-bold text-brand hover:underline" @click="setView('inbox')">Ver conversas <ChevronRight :size="13" /></button>
           </div>
         </div>

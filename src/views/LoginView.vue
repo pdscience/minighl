@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { Bot, Mail, Lock, LogIn, UserPlus, ShieldCheck, Sparkles } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, signIn, signUp, enterDemo } = useStore()
+const { state, signIn, signUp } = useStore()
 
 const mode = ref('login')
 const email = ref('')
@@ -19,7 +19,7 @@ function submit() {
 <template>
   <div class="w-full max-w-md">
     <div class="mb-8 text-center">
-      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand text-white shadow-lg shadow-brand/25">
+      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand text-white shadow-lg shadow-[0_0_24px_rgba(249,156,0,0.35)]">
         <Bot :size="26" />
       </div>
       <h1 class="text-2xl font-black tracking-tight text-slate-900">Mini-GHL</h1>
@@ -55,7 +55,7 @@ function submit() {
 
       <p v-if="state.auth.error" class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">{{ state.auth.error }}</p>
 
-      <button type="submit" :disabled="state.auth.loading" class="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-bold text-white shadow-lg shadow-brand/25 transition hover:brightness-110 disabled:opacity-60">
+      <button type="submit" :disabled="state.auth.loading" class="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-60">
         <component :is="mode === 'login' ? LogIn : UserPlus" :size="17" />
         {{ state.auth.loading ? 'Aguarde…' : mode === 'login' ? 'Entrar na plataforma' : 'Criar minha conta' }}
       </button>
@@ -66,9 +66,6 @@ function submit() {
       </div>
     </form>
 
-    <div class="mt-5 text-center">
-      <button type="button" class="text-xs font-bold text-slate-500 underline underline-offset-4 hover:text-brand" @click="enterDemo">Explorar em modo demo (sem salvar)</button>
-      <p class="mt-2 text-[11px] text-slate-400">Ao entrar, você recebe acesso às 3 subcontas de demonstração.</p>
-    </div>
+    <div class="mt-5 text-center"></div>
   </div>
 </template>

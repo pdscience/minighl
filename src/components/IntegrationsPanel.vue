@@ -246,7 +246,7 @@ function restore() {
                 </div>
                 <div>
                   <label class="label">Nome da instância</label>
-                  <input v-model="wa.instance" class="field !text-[12px]" placeholder="Ex.: dourados" />
+                  <input v-model="wa.instance" class="field !text-[12px]" placeholder="Ex.: minha-empresa" />
                 </div>
               </div>
               <div>
@@ -362,7 +362,7 @@ function restore() {
             </button>
 
             <div class="rounded-xl bg-indigo-50 p-3 text-[10px] leading-relaxed text-indigo-700">
-              A IA usa o template, o tom e a base de conhecimento da aba <b>Configurações do Nicho</b>. Sem chave, o sistema continua em modo demo.
+              A IA usa o template, o tom e a base de conhecimento da aba <b>Configurações do Nicho</b>. Sem chave, as respostas usam o fallback local.
             </div>
           </div>
         </div>

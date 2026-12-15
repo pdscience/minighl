@@ -131,5 +131,5 @@ async function toggleBridgeCampaign(id, action) {
 }
 
 export function isCampaignsConfigured() {
-  return Boolean(bridgeBase() && getIntegrations().whatsapp.bridgeToken)
+  return Boolean(bridgeBase())
 }

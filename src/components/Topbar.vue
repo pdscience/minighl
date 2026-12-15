@@ -1,8 +1,8 @@
 <script setup>
-import { ChevronDown, Check, LogOut, MessageCircle, Bot, Pause, Menu, Bell, ShieldCheck, RefreshCw, Sun, Moon } from 'lucide-vue-next'
+import { LogOut, MessageCircle, Bot, Pause, Menu, Bell, ShieldCheck, RefreshCw, Sun, Moon } from 'lucide-vue-next'
 import { useStore } from '../store'
 
-const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, backendStatus, signOut, toggleTheme } = useStore()
+const { state, activeAccount, toggleAI, refreshWhatsAppStatus, backendStatus, signOut, toggleTheme } = useStore()
 </script>
 
 <template>
@@ -15,45 +15,6 @@ const { state, activeAccount, selectAccount, toggleAI, refreshWhatsAppStatus, ba
       >
         <Menu :size="21" />
       </button>
-
-      <div class="relative">
-        <button
-          class="group flex items-center gap-2.5 rounded-xl border border-transparent py-1.5 pl-1 pr-2.5 transition hover:border-slate-200 hover:bg-slate-50"
-          @click="state.accountMenuOpen = !state.accountMenuOpen"
-        >
-          <span
-            class="grid h-9 w-9 place-items-center rounded-xl text-[12px] font-extrabold tracking-tight text-white shadow-sm"
-            :style="{ background: `linear-gradient(135deg, ${activeAccount.brand}, ${activeAccount.brand}bb)` }"
-          >{{ activeAccount.short }}</span>
-          <span class="hidden text-left sm:block">
-            <span class="block text-[13px] font-bold leading-tight text-slate-800">{{ activeAccount.name }}</span>
-            <span class="block text-[11px] font-medium text-slate-500">{{ activeAccount.niche }} · Subconta ativa</span>
-          </span>
-          <ChevronDown :size="16" class="text-slate-400 transition group-hover:text-slate-600" :class="state.accountMenuOpen && 'rotate-180'" />
-        </button>
-
-        <template v-if="state.accountMenuOpen">
-          <div class="fixed inset-0 z-30" @click="state.accountMenuOpen = false"></div>
-          <div class="absolute left-0 top-full z-40 mt-2 w-[290px] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-float animate-fade-up">
-            <p class="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Alternar subconta</p>
-            <button
-              v-for="a in state.accounts"
-              :key="a.id"
-              class="flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition hover:bg-slate-50"
-              :class="a.id === activeAccount.id && 'bg-brand-soft'"
-              @click="selectAccount(a.id)"
-            >
-              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[11px] font-extrabold text-white" :style="{ background: a.brand }">{{ a.short }}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[13px] font-semibold text-slate-800">{{ a.name }}</span>
-                <span class="block truncate text-[11px] text-slate-500">{{ a.niche }}</span>
-              </span>
-              <Check v-if="a.id === activeAccount.id" :size="16" class="text-brand" />
-            </button>
-          </div>
-        </template>
-      </div>
-
       <div class="ml-auto flex items-center gap-2 sm:gap-3">
         <button
           class="hidden items-center gap-2 rounded-full border px-3 py-1.5 md:flex"

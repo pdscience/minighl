@@ -104,7 +104,7 @@ test('ensureAccountData preenche campos faltantes com valores default', () => {
 
   assert.equal(result.data.settings.assistant, 'Assistente')
   assert.equal(result.data.settings.tone, 'Profissional, empático e direto')
-  assert.equal(result.data.settings.brand, '#0D9488')
+  assert.equal(result.data.settings.brand, '#f99c00')
   assert.equal(result.data.settings.template, 'odontologia')
   assert.equal(result.data.niche, 'Odontologia')
   assert.equal(result.data.aiEnabled, true)

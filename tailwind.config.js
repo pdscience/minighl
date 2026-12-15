@@ -7,6 +7,16 @@ export default {
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
+      colors: {
+        gs: {
+          bg: '#020617',
+          surface: '#0f172a',
+          primary: '#f99c00',
+          text: '#f1f5f9',
+          muted: '#94a3b8',
+          border: '#1e293b',
+        },
+      },
       boxShadow: {
         card: '0 1px 2px rgba(15,23,42,.04), 0 8px 24px -12px rgba(15,23,42,.12)',
         float: '0 20px 50px -20px rgba(15,23,42,.35)',

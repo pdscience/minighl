@@ -79,7 +79,7 @@ syncDraft()
 watch(() => activeAccount.value.id, syncDraft)
 
 const templates = [
-  { key: 'odontologia', label: 'Odontologia', desc: 'Clareamento, implantes e limpeza', icon: Stethoscope, color: '#0D9488' },
+  { key: 'odontologia', label: 'Odontologia', desc: 'Clareamento, implantes e limpeza', icon: Stethoscope, color: '#f99c00' },
   { key: 'clinica', label: 'Clínica Médica', desc: 'Consultas, exames e triagem', icon: HeartPulse, color: '#2563EB' },
   { key: 'estetica', label: 'Estética', desc: 'Botox, pele e procedimentos', icon: Scissors, color: '#DB2777' },
   { key: 'oficina', label: 'Oficina Mecânica', desc: 'Revisões, orçamentos e peças', icon: Wrench, color: '#EA580C' },
@@ -258,9 +258,9 @@ function apply(t) {
           <label class="label"><Palette :size="11" class="mr-1 inline" /> Cor primária da marca</label>
           <div class="flex items-center gap-3">
             <input v-model="draft.brand" type="color" class="h-11 w-14 cursor-pointer rounded-xl border border-slate-200 bg-white p-1" />
-            <input v-model="draft.brand" class="field !max-w-[200px] !text-[12px] uppercase" placeholder="#0D9488" />
+            <input v-model="draft.brand" class="field !max-w-[200px] !text-[12px] uppercase" placeholder="#f99c00" />
             <div class="flex gap-1.5">
-              <button v-for="c in ['#0D9488', '#2563EB', '#EA580C', '#DB2777', '#7C3AED']" :key="c" class="h-8 w-8 rounded-full border-2 border-white shadow transition hover:scale-110" :style="{ background: c }" @click="draft.brand = c"></button>
+              <button v-for="c in ['#f99c00', '#2563EB', '#EA580C', '#DB2777', '#7C3AED']" :key="c" class="h-8 w-8 rounded-full border-2 border-white shadow transition hover:scale-110" :style="{ background: c }" @click="draft.brand = c"></button>
             </div>
           </div>
         </div>

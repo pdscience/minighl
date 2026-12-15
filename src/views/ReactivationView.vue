@@ -3,12 +3,12 @@ import { ref, onMounted } from 'vue'
 import {
   RefreshCw, Star, Upload, FileSpreadsheet, Sparkles, Play, Send,
   MessageSquareHeart, CalendarCheck2, ShieldCheck, ExternalLink, Link2,
-  Check, Users, Loader2, ChevronRight, Building2, PlugZap,
+  Check, Loader2, ChevronRight, Building2, PlugZap,
 } from 'lucide-vue-next'
 import { useStore } from '../store'
 
 const {
-  state, activeAccount, loadSampleList, startReactivation, toast, makeReviewLink, sendReviewLink,
+  state, activeAccount, startReactivation, toast, makeReviewLink, sendReviewLink,
   openGoogleAuth, refreshGoogleStatus, loadGoogleReviews,
 } = useStore()
 
@@ -84,7 +84,6 @@ function saveGoogle() {
             <p class="mt-1 text-[11px] text-slate-400">CSV com nome, telefone e última visita</p>
             <div class="mt-4 flex flex-wrap justify-center gap-2">
               <button class="btn-ghost !py-2 !text-[11px]" @click="fileInput.click()"><Upload :size="14" /> Escolher arquivo</button>
-              <button class="btn-brand !py-2 !text-[11px]" @click="loadSampleList"><Users :size="14" /> Carregar lista exemplo (15)</button>
             </div>
             <input ref="fileInput" type="file" accept=".csv,.txt" class="hidden" @change="onFile" />
           </div>
@@ -142,7 +141,7 @@ function saveGoogle() {
               <p class="mt-1 text-[10px] text-slate-400">Enviada via WhatsApp com tom humanizado</p>
             </div>
             <div class="p-5">
-              <div class="message-bubble rounded-tr-sm bg-brand-soft text-slate-700">{{ activeAccount.reactivation.message.replace('{nome}', 'Ana Paula') }}</div>
+              <div class="message-bubble rounded-tr-sm bg-brand-soft text-slate-700">{{ (activeAccount.reactivation.message || '').replace('{nome}', 'Ana Paula') }}</div>
               <p class="mt-4 flex items-center gap-1.5 text-[10px] text-slate-400"><Check :size="12" class="text-emerald-500" /> Envio escalonado para evitar bloqueios</p>
             </div>
           </div>
