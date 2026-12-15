@@ -57,6 +57,32 @@ create table if not exists public.audit_log (
   created_at timestamptz not null default now()
 );
 
+/* Compatibilidade: bancos com estas tabelas criadas antes podem não ter
+   todas as colunas; os índices/views abaixo dependem delas. */
+alter table public.profiles add column if not exists full_name text;
+alter table public.profiles add column if not exists role text not null default 'atendente';
+alter table public.profiles add column if not exists created_at timestamptz not null default now();
+alter table public.organizations add column if not exists niche text;
+alter table public.organizations add column if not exists brand_color text;
+alter table public.organizations add column if not exists data jsonb not null default '{}'::jsonb;
+alter table public.organizations add column if not exists created_at timestamptz not null default now();
+alter table public.organizations add column if not exists updated_at timestamptz not null default now();
+alter table public.memberships add column if not exists role text not null default 'atendente';
+alter table public.memberships add column if not exists created_at timestamptz not null default now();
+alter table public.messages add column if not exists organization_id text;
+alter table public.messages add column if not exists contact_id text;
+alter table public.messages add column if not exists author_role text;
+alter table public.messages add column if not exists body text;
+alter table public.messages add column if not exists created_at timestamptz not null default now();
+alter table public.campaign_runs add column if not exists organization_id text;
+alter table public.campaign_runs add column if not exists campaign text;
+alter table public.campaign_runs add column if not exists created_at timestamptz not null default now();
+alter table public.audit_log add column if not exists organization_id text;
+alter table public.audit_log add column if not exists user_id uuid;
+alter table public.audit_log add column if not exists action text;
+alter table public.audit_log add column if not exists payload jsonb not null default '{}'::jsonb;
+alter table public.audit_log add column if not exists created_at timestamptz not null default now();
+
 create index if not exists messages_org_contact_idx on public.messages (organization_id, contact_id, created_at);
 create index if not exists campaign_runs_org_idx on public.campaign_runs (organization_id, created_at desc);
 create index if not exists audit_log_org_idx on public.audit_log (organization_id, created_at desc);
@@ -282,6 +308,69 @@ create table if not exists public.campaign_opt_out (
   created_at timestamptz not null default now(),
   unique (organization_id, phone)
 );
+
+/* Compatibilidade: idem para as tabelas acima em bancos pré-existentes. */
+alter table public.message_templates add column if not exists organization_id text;
+alter table public.message_templates add column if not exists name text;
+alter table public.message_templates add column if not exists text text;
+alter table public.message_templates add column if not exists created_at timestamptz not null default now();
+alter table public.quick_replies add column if not exists organization_id text;
+alter table public.quick_replies add column if not exists shortcut text;
+alter table public.quick_replies add column if not exists text text;
+alter table public.quick_replies add column if not exists created_at timestamptz not null default now();
+alter table public.scheduled_messages add column if not exists organization_id text;
+alter table public.scheduled_messages add column if not exists contact_id text;
+alter table public.scheduled_messages add column if not exists body text;
+alter table public.scheduled_messages add column if not exists send_at timestamptz;
+alter table public.scheduled_messages add column if not exists status text not null default 'pending';
+alter table public.scheduled_messages add column if not exists created_at timestamptz not null default now();
+alter table public.payment_requests add column if not exists organization_id text;
+alter table public.payment_requests add column if not exists description text;
+alter table public.payment_requests add column if not exists amount numeric(12,2) not null default 0;
+alter table public.payment_requests add column if not exists pix_key text;
+alter table public.payment_requests add column if not exists br_code text;
+alter table public.payment_requests add column if not exists status text not null default 'pending';
+alter table public.payment_requests add column if not exists created_at timestamptz not null default now();
+alter table public.email_campaigns add column if not exists organization_id text;
+alter table public.email_campaigns add column if not exists subject text;
+alter table public.email_campaigns add column if not exists body text;
+alter table public.email_campaigns add column if not exists recipients jsonb not null default '[]'::jsonb;
+alter table public.email_campaigns add column if not exists status text not null default 'pending';
+alter table public.email_campaigns add column if not exists created_at timestamptz not null default now();
+alter table public.campaigns add column if not exists organization_id text;
+alter table public.campaigns add column if not exists name text;
+alter table public.campaigns add column if not exists message_template text;
+alter table public.campaigns add column if not exists total_cap integer not null default 50;
+alter table public.campaigns add column if not exists daily_cap integer not null default 50;
+alter table public.campaigns add column if not exists interval_seconds integer not null default 60;
+alter table public.campaigns add column if not exists quiet_hours_start text not null default '22:00';
+alter table public.campaigns add column if not exists quiet_hours_end text not null default '08:00';
+alter table public.campaigns add column if not exists status text not null default 'draft';
+alter table public.campaigns add column if not exists last_send_at timestamptz;
+alter table public.campaigns add column if not exists created_at timestamptz not null default now();
+alter table public.campaigns add column if not exists updated_at timestamptz not null default now();
+alter table public.campaign_contacts add column if not exists campaign_id uuid;
+alter table public.campaign_contacts add column if not exists contact_id text not null default '';
+alter table public.campaign_contacts add column if not exists phone text not null default '';
+alter table public.campaign_contacts add column if not exists name text not null default 'contato';
+alter table public.campaign_contacts add column if not exists status text not null default 'pending';
+alter table public.campaign_contacts add column if not exists error text;
+alter table public.campaign_contacts add column if not exists attempts integer not null default 0;
+alter table public.campaign_contacts add column if not exists last_attempt_at timestamptz;
+alter table public.campaign_contacts add column if not exists delivered_at timestamptz;
+alter table public.campaign_contacts add column if not exists created_at timestamptz not null default now();
+alter table public.campaign_contacts add column if not exists updated_at timestamptz not null default now();
+alter table public.campaign_logs add column if not exists organization_id text;
+alter table public.campaign_logs add column if not exists campaign_id uuid;
+alter table public.campaign_logs add column if not exists contact_id text;
+alter table public.campaign_logs add column if not exists phone text;
+alter table public.campaign_logs add column if not exists status text;
+alter table public.campaign_logs add column if not exists error text;
+alter table public.campaign_logs add column if not exists sent_at timestamptz not null default now();
+alter table public.campaign_logs add column if not exists created_at timestamptz not null default now();
+alter table public.campaign_opt_out add column if not exists organization_id text;
+alter table public.campaign_opt_out add column if not exists phone text;
+alter table public.campaign_opt_out add column if not exists created_at timestamptz not null default now();
 
 create index if not exists message_templates_org_idx on public.message_templates (organization_id, name);
 create index if not exists quick_replies_org_idx on public.quick_replies (organization_id, shortcut);
