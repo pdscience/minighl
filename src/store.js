@@ -829,6 +829,7 @@ function buildInboundContact(msg, account) {
     id: `wa-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name: msg.name || 'Contato WhatsApp',
     phone: msg.phone || '',
+    lid: msg.lid || '',
     status: 'ai',
     color: account.settings.brand || '#f99c00',
     unread: 1,
@@ -848,9 +849,13 @@ function buildInboundContact(msg, account) {
 async function ingestInbound(msg) {
   const account = activeAccount.value
   if (!account) return
-  let contact = account.contacts.find(
-    (c) => c.phone && normalizePhone(c.phone) === normalizePhone(msg.phone),
-  )
+  const lidDigits = String(msg.lid || '').split('@')[0]
+  let contact = account.contacts.find((c) => {
+    if (c.phone && normalizePhone(c.phone) === normalizePhone(msg.phone)) return true
+    if (!msg.lid) return false
+    if (String(c.lid || '') === String(msg.lid)) return true
+    return String(c.phone || '').includes('@lid') && lidDigits && String(c.phone).split('@')[0] === lidDigits
+  })
   if (!contact) {
     contact = buildInboundContact(msg, account)
     account.contacts.unshift(contact)
@@ -858,8 +863,17 @@ async function ingestInbound(msg) {
   }
   // Se a mensagem traz um JID LID e o contato existente só tem dígitos
   // (salvo antes do suporte a LID), atualiza para o JID — senão a resposta
-  // não chega (Evolution rejeita LID só-dígitos).
-  contact.phone = resolveInboundPhone(contact.phone, msg.phone)
+  // não chega (Evolution rejeita LID só-dígitos). Se o bridge resolveu o
+  // número real (senderPn/remoteJidAlt), promove o contato @lid para ele.
+  if (msg.lid) contact.lid = msg.lid
+  const incomingPhone = String(msg.phone || '')
+  const incomingIsRealNumber = incomingPhone.endsWith('@s.whatsapp.net')
+    || (!incomingPhone.includes('@') && normalizePhone(incomingPhone).length >= 12)
+  if (incomingIsRealNumber && String(contact.phone || '').includes('@lid')) {
+    contact.phone = incomingPhone
+  } else {
+    contact.phone = resolveInboundPhone(contact.phone, msg.phone)
+  }
   contact.messages.push({ from: 'contact', text: msg.text, time: nowTime() })
   contact.unread = (contact.unread || 0) + 1
   useStore().notifyNewMessage(contact.name, msg.text)
@@ -870,9 +884,10 @@ async function ingestInbound(msg) {
     setTimeout(async () => {
       contact.messages.push({ from: 'ai', text: reply.text, time: nowTime() })
       await persistAiReply(account.id, contact.id, reply.text)
-      if (reply.source !== 'simulado') {
-        if (isWhatsAppConfigured()) sendText(contact.phone, reply.text)
-        toast(`IA respondeu ${contact.name} no WhatsApp`, 'ai')
+      if (reply.source !== 'simulado' && isWhatsAppConfigured()) {
+        const sent = await sendText(contact.phone, reply.text)
+        if (sent.ok) toast(`IA respondeu ${contact.name} no WhatsApp`, 'ai')
+        else toast(`Resposta da IA não entregue no WhatsApp (${sent.reason || sent.error || 'erro de envio'})`, 'warning')
       }
     }, wasConfigured ? 300 : 800)
 

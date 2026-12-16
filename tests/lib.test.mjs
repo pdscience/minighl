@@ -12,8 +12,8 @@ test('phoneTarget preserva JID telefônico (@s.whatsapp.net)', () => {
   assert.equal(phoneTarget('556196911526@s.whatsapp.net'), '556196911526@s.whatsapp.net')
 })
 
-test('phoneTarget converte JID LID para dígitos com DDI (envio)', () => {
-  assert.equal(phoneTarget('247326195101710@lid'), '247326195101710')
+test('phoneTarget retorna vazio para JID LID sem número real (não fabrica destino)', () => {
+  assert.equal(phoneTarget('247326195101710@lid'), '')
 })
 
 test('phoneTarget normaliza telefone comum (sem @)', () => {

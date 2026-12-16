@@ -244,6 +244,32 @@ function normalizePhone(phone) {
   return digits
 }
 
+// Número real quando o WhatsApp esconde o remetente atrás de um LID
+// ("123@lid"): Baileys/Evolution expõem o PN em senderPn/remoteJidAlt.
+function pickRealPhone(...records) {
+  const keys = ['senderPn', 'remoteJidAlt', 'participantPn', 'participantAlt']
+  for (const rec of records) {
+    if (!rec || typeof rec !== 'object') continue
+    for (const k of keys) {
+      const v = String(rec[k] || '').trim()
+      if (v.endsWith('@s.whatsapp.net')) return v
+      if (!v.includes('@') && v.replace(/\D/g, '').length >= 10) return v
+    }
+  }
+  return ''
+}
+
+function lidJidOf(...records) {
+  for (const rec of records) {
+    if (!rec || typeof rec !== 'object') continue
+    for (const k of ['remoteJid', 'lid', 'from']) {
+      const v = String(rec[k] || '').trim()
+      if (v.includes('@lid')) return v
+    }
+  }
+  return ''
+}
+
 function push(raw) {
   const text = String(raw.text || '').trim()
   if (!text || raw.fromMe) return
@@ -257,6 +283,7 @@ function push(raw) {
     phone: String(raw.phone || '').includes('@')
       ? String(raw.phone || '').trim()
       : String(raw.phone || '').replace(/\D/g, ''),
+    lid: String(raw.lid || ''),
     text,
     timestamp: Number(raw.timestamp || Date.now()),
     fromMe: false,
@@ -275,8 +302,9 @@ function parseEvolution(body) {
     const remote = String(key.remoteJid || item?.remoteJid || item?.from || '')
     push({
       id: key.id || item?.id || item?.key?.id,
-      name: item?.pushName || body?.pushName || remote.split('@')[0],
-      phone: remote,
+      name: item?.pushName || body?.pushName || (pickRealPhone(item, key) || remote).split('@')[0],
+      phone: pickRealPhone(item, key) || remote,
+      lid: lidJidOf(item, key),
       text: textOf(item?.message || item),
       timestamp: secondsToMs(item?.messageTimestamp || body?.messageTimestamp),
       fromMe: Boolean(key.fromMe || item?.fromMe),
@@ -370,13 +398,15 @@ async function evolutionMessages() {
       for (const record of rows) {
         const key = record?.key || {}
         const remote = String(key.remoteJid || record?.remoteJid || '')
-        if (!remote || remote.endsWith('@g.us') || remote === 'status@broadcast') continue
+        const pn = pickRealPhone(record, key)
+        if ((!remote && !pn) || remote.endsWith('@g.us') || remote === 'status@broadcast') continue
         const text = textOf(record?.message || record)
         if (!text) continue
         parsed.push({
           id: key.id || record?.id || `${record?.messageTimestamp}-${remote}`,
-          name: record?.pushName || remote.split('@')[0],
-          phone: remote,
+          name: record?.pushName || (pn || remote).split('@')[0],
+          phone: pn || remote,
+          lid: lidJidOf(record, key),
           text,
           timestamp: secondsToMs(record?.messageTimestamp || record?.timestamp),
           fromMe: Boolean(key.fromMe || record?.fromMe),
@@ -405,15 +435,15 @@ async function mergedMessages(since) {
 
 async function sendViaEvolution(phone, text) {
   // JID LID ("247326195101710@lid") não é um número de telefone válido para
-  // envio — a Evolution não consegue entregar a ele. Extrai os dígitos antes
-  // do "@" e normaliza com DDI. JID telefônico comum (@s.whatsapp.net) é
-  // preservado; números comuns são normalizados com DDI.
+  // envio — sem o número real resolvido (senderPn/remoteJidAlt), falha
+  // visivelmente em vez de enviar para os dígitos do LID. JID telefônico
+  // comum (@s.whatsapp.net) é preservado; números comuns são normalizados.
   const raw = String(phone || '').trim()
   let number
-  if (raw.includes('@')) {
-    const beforeAt = raw.split('@')[0]
-    if (beforeAt.includes('lid')) number = normalizePhone(beforeAt)
-    else number = raw
+  if (raw.includes('@lid')) {
+    throw new Error('Destino LID sem número real (senderPn/remoteJidAlt indisponível para este contato)')
+  } else if (raw.includes('@')) {
+    number = raw
   } else {
     number = normalizePhone(phone)
   }

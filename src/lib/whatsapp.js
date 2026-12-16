@@ -46,15 +46,14 @@ export function normalizePhone(phone) {
 // Destino de envio: preserva JID do WhatsApp (ex.: "556196911526@s.whatsapp.net")
 // para contatos telefônicos normais; para números comuns, normaliza para dígitos
 // com DDI. Um JID LID ("247326195101710@lid") não é um número de telefone
-// válido para envio — a Evolution não consegue entregar a ele. Nesse caso,
-// extrai os dígitos antes do "@" e normaliza com DDI.
+// válido para envio — sem o número real resolvido (senderPn/remoteJidAlt no
+// bridge), retorna vazio para o envio falhar visivelmente em vez de tentar
+// entregar para os dígitos do LID.
 export function phoneTarget(phone) {
   const raw = String(phone || '').trim()
   if (!raw) return ''
   if (raw.includes('@')) {
-    // JID LID: "247326195101710@lid" -> extrai os dígitos antes do "@"
-    const beforeAt = raw.split('@')[0]
-    if (raw.includes('@lid')) return normalizePhone(beforeAt)
+    if (raw.includes('@lid')) return ''
     // JID telefônico comum (@s.whatsapp.net): preserva como está
     return raw
   }
@@ -446,6 +445,7 @@ export async function fetchBridgeMessages(since = 0) {
         id: m.id || `${m.timestamp || Date.now()}-${Math.random()}`,
         name: m.name || m.pushName || m.sender || 'Contato WhatsApp',
         phone: m.phone || m.number || m.from || '',
+        lid: m.lid || '',
         text: String(m.text || m.body || m.content || ''),
         timestamp: Number(m.timestamp || m.time || Date.now()),
       }))
