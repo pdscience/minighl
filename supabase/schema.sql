@@ -3,7 +3,8 @@ create extension if not exists pgcrypto;
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
-  role text not null default 'atendente' check (role in ('admin', 'atendente')),
+  email text,
+  role text not null default 'atendente' check (role in ('admin', 'atendente', 'gerente')),
   created_at timestamptz not null default now()
 );
 
@@ -21,7 +22,7 @@ create table if not exists public.organizations (
 create table if not exists public.memberships (
   organization_id text not null references public.organizations(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
-  role text not null default 'atendente' check (role in ('admin', 'atendente')),
+  role text not null default 'atendente' check (role in ('admin', 'atendente', 'gerente')),
   created_at timestamptz not null default now(),
   primary key (organization_id, user_id)
 );
@@ -62,6 +63,13 @@ create table if not exists public.audit_log (
 alter table public.profiles add column if not exists full_name text;
 alter table public.profiles add column if not exists role text not null default 'atendente';
 alter table public.profiles add column if not exists created_at timestamptz not null default now();
+alter table public.profiles add column if not exists email text;
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'atendente', 'gerente'));
+alter table public.memberships drop constraint if exists memberships_role_check;
+alter table public.memberships add constraint memberships_role_check check (role in ('admin', 'atendente', 'gerente'));
+create unique index if not exists profiles_email_unique_idx on public.profiles (lower(email)) where email is not null;
+update public.profiles p set email = u.email from auth.users u where p.id = u.id and p.email is null;
 alter table public.organizations add column if not exists niche text;
 alter table public.organizations add column if not exists brand_color text;
 alter table public.organizations add column if not exists data jsonb not null default '{}'::jsonb;
@@ -120,8 +128,8 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, full_name)
-  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)))
+  insert into public.profiles (id, full_name, email)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)), new.email)
   on conflict (id) do nothing;
   return new;
 end;
@@ -146,6 +154,16 @@ create policy profiles_self_select on public.profiles
 drop policy if exists profiles_self_update on public.profiles;
 create policy profiles_self_update on public.profiles
   for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+-- Admins de qualquer organização podem localizar usuários pelo e-mail (cadastro de equipe).
+drop policy if exists profiles_admin_select on public.profiles;
+create policy profiles_admin_select on public.profiles
+  for select to authenticated using (
+    exists (
+      select 1 from public.memberships m
+      where m.user_id = auth.uid() and m.role = 'admin'
+    )
+  );
 
 drop policy if exists org_member_select on public.organizations;
 create policy org_member_select on public.organizations

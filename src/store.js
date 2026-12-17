@@ -89,6 +89,7 @@ const state = reactive({
   remoteMessages: [],
   auditLog: [],
   payments: [],
+  emailCampaigns: [],
   scheduledMessages: [],
   google: {
     connected: false,
@@ -238,22 +239,29 @@ async function loadRemote(session) {
     // Carregar usuários de cada organização
     const orgIds = state.accounts.map((a) => a.id)
     if (orgIds.length > 0) {
-      const { data: orgUsers } = await supabase
-        .from('user_organization_access')
+      const { data: orgMembers } = await supabase
+        .from('memberships')
         .select('organization_id, user_id, role')
         .in('organization_id', orgIds)
-      
-      const orgUsersMap = {}
-      if (orgUsers) {
-        for (const row of orgUsers) {
-          if (!orgUsersMap[row.organization_id]) {
-            orgUsersMap[row.organization_id] = []
-          }
-          orgUsersMap[row.organization_id].push({
-            userId: row.user_id,
-            role: row.role,
-          })
+      const memberIds = [...new Set((orgMembers || []).map((m) => m.user_id))]
+      let profileRows = []
+      if (memberIds.length) {
+        const pq = await supabase.from('profiles').select('id, email, full_name').in('id', memberIds)
+        if (!pq.error) profileRows = pq.data || []
+        else {
+          const fb = await supabase.from('profiles').select('id, full_name').in('id', memberIds)
+          profileRows = fb.data || []
         }
+      }
+      const orgUsersMap = {}
+      for (const row of orgMembers || []) {
+        if (!orgUsersMap[row.organization_id]) orgUsersMap[row.organization_id] = []
+        const profile = profileRows.find((pr) => pr.id === row.user_id)
+        orgUsersMap[row.organization_id].push({
+          userId: row.user_id,
+          role: row.role,
+          email: profile?.email || profile?.full_name || '',
+        })
       }
       state.auth.orgUsers = orgUsersMap
     }
@@ -1041,19 +1049,19 @@ export function useStore() {
         return
       }
       try {
-        const { data: users, error: userError } = await supabase
-          .from('auth.users')
-          .select('id, email')
-          .eq('email', email)
+        const { data: profiles, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, email, full_name')
+          .ilike('email', email.trim())
           .limit(1)
-        if (userError || !users || users.length === 0) {
-          toast('Usuário não encontrado', 'warning')
+        if (profileError || !profiles || profiles.length === 0) {
+          toast('Usuário não encontrado. Peça para a pessoa criar a conta no app primeiro (tela de login, Criar conta).', 'warning')
           return
         }
-        const userId = users[0].id
+        const userId = profiles[0].id
         const { data: existing } = await supabase
-          .from('user_organization_access')
-          .select('id')
+          .from('memberships')
+          .select('user_id')
           .eq('organization_id', state.activeAccountId)
           .eq('user_id', userId)
           .limit(1)
@@ -1062,10 +1070,10 @@ export function useStore() {
           return
         }
         const { error: insertError } = await supabase
-          .from('user_organization_access')
+          .from('memberships')
           .insert({ organization_id: state.activeAccountId, user_id: userId, role })
         if (insertError) {
-          toast('Erro ao adicionar usuário', 'warning')
+          toast(`Erro ao adicionar usuário: ${insertError.message}`, 'warning')
           return
         }
         await loadOrganizationUsers()
@@ -1087,7 +1095,7 @@ export function useStore() {
           return
         }
         const { error } = await supabase
-          .from('user_organization_access')
+          .from('memberships')
           .delete()
           .eq('organization_id', state.activeAccountId)
           .eq('user_id', userId)
@@ -1106,7 +1114,7 @@ export function useStore() {
       if (!supabase || !state.auth.session || !state.activeAccountId) return
       try {
         const { data: users } = await supabase
-          .from('user_organization_access')
+          .from('memberships')
           .select('user_id, role, created_at')
           .eq('organization_id', state.activeAccountId)
         const userIds = (users || []).map((u) => u.user_id)
@@ -1114,13 +1122,20 @@ export function useStore() {
           state.auth.orgUsers = []
           return
         }
-        const { data: authUsers } = await supabase
-          .from('auth.users')
-          .select('id, email, created_at')
+        let profileRows = []
+        const profilesQuery = await supabase
+          .from('profiles')
+          .select('id, email, full_name')
           .in('id', userIds)
+        if (!profilesQuery.error) {
+          profileRows = profilesQuery.data || []
+        } else {
+          const fallback = await supabase.from('profiles').select('id, full_name').in('id', userIds)
+          profileRows = fallback.data || []
+        }
         state.auth.orgUsers = (users || []).map((u) => {
-          const authUser = (authUsers || []).find((au) => au.id === u.user_id)
-          return { ...u, email: authUser?.email || '', createdAt: authUser?.created_at || u.created_at }
+          const profile = profileRows.find((pr) => pr.id === u.user_id)
+          return { ...u, email: profile?.email || profile?.full_name || '', createdAt: u.created_at }
         })
       } catch (error) {
         console.error('Erro ao carregar usuários:', error)
@@ -1419,6 +1434,20 @@ export function useStore() {
       })
     },
 
+    async loadEmailCampaigns() {
+      if (!supabase || !state.auth.session || !state.activeAccountId) {
+        state.emailCampaigns = []
+        return
+      }
+      const { data } = await supabase
+        .from('email_campaigns')
+        .select('id, subject, body, recipients, status, created_at')
+        .eq('organization_id', state.activeAccountId)
+        .order('created_at', { ascending: false })
+        .limit(50)
+      state.emailCampaigns = data || []
+    },
+
     async loadPayments() {
       if (!supabase || !state.auth.session || !state.activeAccountId) {
         state.payments = []
@@ -1533,6 +1562,7 @@ export function useStore() {
         toast(`Erro ao salvar campanha: ${error.message}`, 'warning')
         return
       }
+      await useStore().loadEmailCampaigns()
       toast('Campanha de e-mail registrada. Envio real requer provider configurado.', 'ai')
       return payload
     },

@@ -31,6 +31,8 @@ const creating = ref(false)
 const contactsSelect = computed(() =>
   (activeAccount.value?.contacts || [])
     .map((c) => ({ id: c.id, name: c.name || 'Contato', phone: c.phone || '' }))
+    // Contatos @lid (sem número real resolvido) não recebem campanha: ficam fora da seleção.
+    .filter((c) => String(c.phone).includes('@s.whatsapp.net') || (!String(c.phone).includes('@') && String(c.phone).replace(/\D/g, '').length >= 10))
 )
 
 const selectedContactIds = ref(new Set())

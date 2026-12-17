@@ -44,7 +44,7 @@ const nav = [
   { id: 'users', label: 'Equipe', icon: Users },
   { id: 'reports', label: 'Relatórios', icon: BarChart3 },
   { id: 'campaigns', label: 'Campanhas', icon: MessagesSquare },
-  { id: 'payments', label: 'Cobranças', icon: Wallet },
+  { id: 'payments', label: 'E-mail', icon: Wallet },
   { id: 'admin', label: 'Admin', icon: ShieldCheck },
 ]
 </script>
