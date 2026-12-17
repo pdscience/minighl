@@ -194,7 +194,10 @@ function autoSystemPrompt() {
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, apikey, x-api-key')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS')
+  // Site publicado (HTTPS público) chamando o bridge em loopback:
+  // sem este header o Chrome bloqueia a preflight (Private Network Access).
+  res.setHeader('Access-Control-Allow-Private-Network', 'true')
 }
 
 function json(res, status, body) {
