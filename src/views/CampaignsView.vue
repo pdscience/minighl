@@ -169,6 +169,23 @@ function formatDate(iso) {
       </button>
     </div>
 
+    <div v-if="isCampaignsConfigured()" class="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:w-fit">
+      <button
+        class="btn-ghost flex-1 !py-2 !text-[12px] sm:flex-none"
+        :class="tab === 'nova' && '!border-[var(--brand)] !bg-brand-soft !text-brand'"
+        @click="tab = 'nova'"
+      >
+        Nova campanha
+      </button>
+      <button
+        class="btn-ghost flex-1 !py-2 !text-[12px] sm:flex-none"
+        :class="tab === 'list' && '!border-[var(--brand)] !bg-brand-soft !text-brand'"
+        @click="tab = 'list'"
+      >
+        Campanhas
+      </button>
+    </div>
+
     <!-- ==================== NOVA CAMPANHA ==================== -->
     <template v-if="tab === 'nova' && isCampaignsConfigured()">
       <section class="surface p-5 sm:p-6 rounded-2xl">
