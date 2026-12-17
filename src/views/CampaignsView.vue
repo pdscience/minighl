@@ -314,6 +314,13 @@ function formatDate(iso) {
                     <div class="flex items-center gap-1">
                       <button
                         v-if="c.status === 'draft'"
+                        class="btn-brand !px-2 !py-1 !text-[10px]"
+                        @click="updateCampaign(c.id, { status: 'active' })"
+                      >
+                        <Play :size="12" /> Ativar
+                      </button>
+                      <button
+                        v-if="c.status === 'draft'"
                         class="btn-ghost !px-2 !py-1 !text-[10px]"
                         @click="openCampaign(c)"
                       >
