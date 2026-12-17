@@ -380,19 +380,19 @@ function formatDate(iso) {
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <div class="rounded-xl border border-slate-200 p-4">
             <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Enviadas</p>
-            <p class="text-2xl font-extrabold text-slate-900">{{ state.summary.sent || 0 }}</p>
+            <p class="text-2xl font-extrabold text-slate-900">{{ state.campaigns.summary.sent || 0 }}</p>
           </div>
           <div class="rounded-xl border border-slate-200 p-4">
             <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Falhas</p>
-            <p class="text-2xl font-extrabold text-rose-700">{{ state.summary.failed || 0 }}</p>
+            <p class="text-2xl font-extrabold text-rose-700">{{ state.campaigns.summary.failed || 0 }}</p>
           </div>
           <div class="rounded-xl border border-slate-200 p-4">
             <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Opt-out</p>
-            <p class="text-2xl font-extrabold text-amber-700">{{ state.summary.skipped_opt_out || 0 }}</p>
+            <p class="text-2xl font-extrabold text-amber-700">{{ state.campaigns.summary.skipped_opt_out || 0 }}</p>
           </div>
           <div class="rounded-xl border border-slate-200 p-4">
             <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Horário</p>
-            <p class="text-2xl font-extrabold text-slate-500">{{ state.summary.skipped_quiet_hours || 0 }}</p>
+            <p class="text-2xl font-extrabold text-slate-500">{{ state.campaigns.summary.skipped_quiet_hours || 0 }}</p>
           </div>
         </div>
 
@@ -410,7 +410,7 @@ function formatDate(iso) {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="l in state.logs" :key="l.id" class="text-[11px]">
+                <tr v-for="l in state.campaigns.logs" :key="l.id" class="text-[11px]">
                   <td class="py-2 text-slate-700">{{ l.contact_id || '—' }}</td>
                   <td class="py-2 text-slate-600 font-mono">{{ l.phone }}</td>
                   <td class="py-2">
