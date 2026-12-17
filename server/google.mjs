@@ -7,6 +7,11 @@ import { buildGoogleAuthUrl, parseOAuthCallback, reviewWriteUrl } from '../src/l
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const TOKENS_FILE = path.join(__dirname, '.google-tokens.json')
 
+// Cache curto de contas/locais: as APIs do Meu Negócio têm cota baixa por
+// minuto e o painel chama a listagem a cada montagem/clique.
+const locationsCache = new Map()
+const LOCATIONS_CACHE_TTL_MS = 5 * 60 * 1000
+
 const GOOGLE = {
   clientId: process.env.GOOGLE_CLIENT_ID || '',
   clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
@@ -399,6 +404,11 @@ export async function handleGoogleRequest(req, res, url, helpers = {}) {
       return true
     }
     try {
+      const cached = locationsCache.get(org)
+      if (cached && Date.now() - cached.at < LOCATIONS_CACHE_TTL_MS) {
+        json(res, 200, { ok: true, locations: cached.locations, cached: true })
+        return true
+      }
       const accounts = await googleFetch(org, 'https://mybusinessaccountmanagement.googleapis.com/v1/accounts')
       const locations = []
       for (const account of accounts.accounts || []) {
@@ -419,6 +429,7 @@ export async function handleGoogleRequest(req, res, url, helpers = {}) {
           console.warn('[google] locations:', error.message)
         }
       }
+      locationsCache.set(org, { at: Date.now(), locations })
       json(res, 200, { ok: true, locations })
     } catch (error) {
       json(res, 400, { ok: false, error: error.message })
